@@ -1,5 +1,6 @@
-import { createSpeech } from './speech.js';
-import { createArticleNavigation, normalizeVoice } from './voice-articles.js?v=closing-menu';
+import { createSpeech } from './speech.js?v=voice-v4-20261129';
+import { createLocalArticleMicrophone } from './local-article-microphone.js?v=local-v5-handoff-20261129';
+import { closingChoice, createArticleNavigation, normalizeVoice } from './voice-articles.js?v=local-v5-handoff-20261129';
 
 const translations = {
   cs: {
@@ -65,32 +66,65 @@ const translations = {
 };
 
 const locales = { cs: 'cs-CZ', sk: 'sk-SK', en: 'en-GB', hu: 'hu-HU' };
-// Keep the recognition variants anchored to the whole command.
-const topicsCommand = /^(?:prosim )?(?:(?:bod|bol|bot)(?: cislo)? ?(?:dva|dve|druhy|dvojka|2)|temata|temy)(?: prosim)?$/;
 const welcomeNavigation = {
   cs: {
-    prompt: 'Začínám s diabetem – řekněte bod jedna. Témata – řekněte bod dva.',
+    prompt: 'Začínám s diabetem – řekněte jedna. Témata – řekněte dva.',
     labels: ['Začínám s diabetem', 'Témata'],
-    commands: [/^bod (jedna|1)$/, topicsCommand, /^(bod (tri|3)|navrat|(?:vratit se |vrat se |vratte se )?zpet(?: do (?:predchoziho )?menu)?)$/, /^nazvoslovi$/]
+    options: [/^(jedna|jeden|1|zacinam s diabetem)$/, /^(dva|dve|2|temata)$/],
+    back: /^(navrat|vrat se|vratit se|(?:vratit se |vrat se |vratte se )?zpet(?: do (?:predchoziho )?menu)?)$/,
+    glossary: /^nazvoslovi$/
   },
   sk: {
-    prompt: 'Začínám s diabetom – povedzte bod jeden. Témy – povedzte bod dva.',
+    prompt: 'Začínam s diabetom – povedzte jeden. Témy – povedzte dva.',
     labels: ['Začínam s diabetom', 'Témy'],
-    commands: [/^bod (jeden|jedna|1)$/, topicsCommand, /^(bod (tri|3)|navrat|(?:vrat sa |vratit sa )?spat(?: do (?:predchadzajuceho )?menu)?)$/, /^nazvoslovie$/]
+    options: [/^(jeden|jedna|1|zacinam s diabetom)$/, /^(dva|dve|2|temy)$/],
+    back: /^(navrat|vrat sa|vratit sa|(?:vrat sa |vratit sa )?spat(?: do (?:predchadzajuceho )?menu)?)$/,
+    glossary: /^nazvoslovie$/
   },
   en: {
-    prompt: 'Getting started with diabetes – say step one. Topics – say step two.',
+    prompt: 'Getting started with diabetes – say one. Topics – say two.',
     labels: ['Getting started with diabetes', 'Topics'],
-    commands: [/^(point|step) (one|1)$/, /^(?:(point|step) (two|2)|topics)$/, /^(point|step) (three|3)$/, /^glossary$/]
+    options: [/^(one|1|getting started with diabetes)$/, /^(two|2|topics)$/],
+    back: /^(back|go back|return)$/,
+    glossary: /^glossary$/
   },
   hu: {
-    prompt: 'Kezdés cukorbetegséggel – mondja: egyik pont. Témák – mondja: kettes pont.',
+    prompt: 'Első lépések a cukorbetegséggel – mondja: egy. Témák – mondja: kettő.',
     labels: ['Első lépések a cukorbetegséggel', 'Témák'],
-    commands: [/^(egy|egyik|1) pont$/, /^(?:(ket|kettes|2) pont|temak)$/, /^harom$/, /^szojegyzek$/]
+    options: [/^(egy|1|elso lepesek a cukorbetegseggel)$/, /^(ketto|ket|2|temak)$/],
+    back: /^vissza$/,
+    glossary: /^szojegyzek$/
   }
 };
 
+export function navigationDestination(command, lang, isMainMenu) {
+  const menu = welcomeNavigation[lang];
+  if (isMainMenu) {
+    const option = menu.options.findIndex(pattern => pattern.test(command.replace(numberedPrefixes[lang], '')));
+    if (option !== -1) return option;
+  }
+  if (menu.back.test(command)) return 2;
+  if (menu.glossary.test(command)) return 3;
+  return -1;
+}
+
+// Some recognizers finish capturing before delivering the final transcript.
+const recognitionResultGrace = 650;
 const recognitionRestartDelay = 450;
+const localCopy = {
+  cs: ['Nastavit povely během čtení', 'Zrušit nastavení', 'Povolte mikrofon. Každý z pěti povelů vyslovte jednou. Hlas se nikam neposílá.', 'Vyslovte', 'Zkuste stejný povel znovu', 'Mikrofon se nepodařilo použít.', 'Místní povely jsou připravené.', 'Povely jsou připravené pro tuto návštěvu.'],
+  sk: ['Nastaviť príkazy počas čítania', 'Zrušiť nastavenie', 'Povoľte mikrofón. Každý z piatich príkazov vyslovte raz. Hlas sa nikam neposiela.', 'Vyslovte', 'Skúste rovnaký príkaz znova', 'Mikrofón sa nepodarilo použiť.', 'Miestne príkazy sú pripravené.', 'Príkazy sú pripravené pre túto návštevu.'],
+  en: ['Set up commands during reading', 'Cancel setup', 'Allow microphone access. Say each of the five commands once. Your audio stays on this device.', 'Say', 'Try the same command again', 'The microphone could not be used.', 'Local commands are ready.', 'Local commands are ready for this visit.'],
+  hu: ['Felolvasási parancsok beállítása', 'Beállítás megszakítása', 'Engedélyezze a mikrofont. Mind az öt parancsot egyszer mondja ki. A hang az eszközén marad.', 'Mondja ki', 'Mondja ki újra ugyanazt', 'A mikrofon nem használható.', 'A helyi parancsok használhatók.', 'A parancsok erre a látogatásra használhatók.']
+};
+const localFeedback = {
+  cs: { incomplete: 'Nácvik vypršel. Povely se neuložily.', denied: 'Chrome nepovolil přístup k mikrofonu.', noEcho: 'Chrome neposkytl potlačení ozvěny. Během čtení použijte tlačítka.', unavailable: 'Poslech během čtení se nespustil. Použijte tlačítka nebo zkuste mikrofon zapnout znovu.', untrained: 'Povely během čtení ještě nejsou nastavené.', starting: 'Spouštím poslech během čtení.', listening: 'Mikrofon poslouchá během čtení.', configured: 'Povely během čtení jsou nastavené. Nastavit znovu' },
+  sk: { incomplete: 'Nácvik vypršal. Príkazy sa neuložili.', denied: 'Chrome nepovolil prístup k mikrofónu.', noEcho: 'Chrome neposkytol potlačenie ozveny. Počas čítania použite tlačidlá.', unavailable: 'Počúvanie počas čítania sa nespustilo. Použite tlačidlá alebo skúste mikrofón zapnúť znova.', untrained: 'Príkazy počas čítania ešte nie sú nastavené.', starting: 'Spúšťam počúvanie počas čítania.', listening: 'Mikrofón počúva počas čítania.', configured: 'Príkazy počas čítania sú nastavené. Nastaviť znova' },
+  en: { incomplete: 'Setup timed out. The commands were not saved.', denied: 'Chrome did not allow microphone access.', noEcho: 'Chrome did not provide echo cancellation. Use the playback buttons during reading.', unavailable: 'Listening during reading did not start. Use the playback buttons or try turning the microphone on again.', untrained: 'Commands during reading have not been set up.', starting: 'Starting listening during reading.', listening: 'The microphone is listening during reading.', configured: 'Commands during reading are set up. Set up again' },
+  hu: { incomplete: 'A beállítás ideje lejárt. A parancsok nem lettek mentve.', denied: 'A Chrome nem adott hozzáférést a mikrofonhoz.', noEcho: 'A Chrome nem biztosít visszhangszűrést. Felolvasás alatt használja a gombokat.', unavailable: 'Felolvasás közben nem indult el a figyelés. Használja a gombokat vagy kapcsolja be újra a mikrofont.', untrained: 'A felolvasási parancsok még nincsenek beállítva.', starting: 'A figyelés elindítása felolvasás közben.', listening: 'A mikrofon figyel felolvasás közben.', configured: 'A felolvasási parancsok be vannak állítva. Új beállítás' }
+};
+const numberedPrefixes = { cs: /^(cislo|moznost) /, sk: /^(cislo|moznost) /,
+  en: /^(number|choice) /, hu: /^(szam|valasztas) / };
 const navigationCommandPrefixes = {
   cs: /^(?:prosim )?(bod|krok|tema|temata|clanek|cislo)(?: |$)/,
   sk: /^(?:prosim )?(bod|krok|tema|temy|clanok|cislo)(?: |$)/,
@@ -105,6 +139,30 @@ const microphoneCommands = {
   hu: ['kapcsold be a mikrofont', 'kapcsolja be a mikrofont']
 };
 const language = () => Object.hasOwn(translations, document.documentElement.lang) ? document.documentElement.lang : 'cs';
+export function pickWelcomeOption(result, lang, isMainMenu) {
+  const primary = result?.[0]?.transcript?.trim() || '';
+  const top = normalizeVoice(primary);
+  if (!isMainMenu) return { question: primary, destination: navigationDestination(top, lang, false) };
+  const first = navigationDestination(top, lang, true);
+  if (first !== -1 || closingChoice(top, lang) >= 0) return { question: primary, destination: first };
+  // Short uncertain transcripts can include a valid alternative. Never replace a spoken question,
+  // a labeled article choice or a context-specific phrase with a lower-ranked main-menu command.
+  const uncertain = {
+    cs: /^(jed|dv|jden)[a-z]{0,4}$/,
+    sk: /^(jed|dv|jden)[a-z]{0,4}$/,
+    en: /^(won|wan|too|to|tu)$/,
+    hu: /^(eg|egy|ket|keto)[a-z]{0,3}$/
+  };
+  if (!top || uncertain[lang].test(top)) {
+    for (const alternative of Array.from(result || []).slice(1)) {
+      const question = alternative.transcript?.trim() || '';
+      const destination = navigationDestination(normalizeVoice(question), lang, true);
+      if (destination === 0 || destination === 1) return { question, destination };
+    }
+  }
+  return { question: primary, destination: -1 };
+}
+
 const voiceKey = 'dk4-voice-enabled';
 const microphoneKey = 'dk4-microphone-enabled';
 
@@ -127,16 +185,17 @@ let voiceEnabled = preference(voiceKey);
 export const shouldSpeak = () => voiceEnabled && document.documentElement.dataset.dk4View === 'blind';
 
 export function mountCommunication(anchor, search, navigateWelcome) {
-  // Entering the dedicated blind experience defaults to hands-free listening.
-  // Explicit in-session microphone off remains respected until the next entry.
-  let microphoneEnabled = true;
+  let microphoneEnabled = preference(microphoneKey);
   const inBlindMode = () => document.documentElement.dataset.dk4View === 'blind';
   let microphoneState = 'idle';
   let microphoneMessage = '';
   let manualMicRequired = false;
-  let permissionAttempt;
+  let startingAfterWelcome = false;
+  let welcomeMicrophoneTimer;
   let recognition;
   let recognitionTimeout;
+  let recognitionEnded = false;
+  let resultGraceTimer;
   let listeningRetryTimer;
   let listeningRetryCount = 0;
   let listeningGeneration = 0;
@@ -165,8 +224,13 @@ export function mountCommunication(anchor, search, navigateWelcome) {
     const control = document.createElement('button');
     control.type = 'button';
     control.addEventListener('click', () => {
-      navigateWelcome(index, index === 1);
-      if (index === 1) articles.start(1);
+      const introduction = navigateWelcome(index, true);
+      if (index < 2) articles.start(index);
+      else if (index === 2) articles.announceMain();
+      else articles.announceOverview(introduction || [], () => {
+        navigateWelcome(2, true);
+        articles.restoreMenu();
+      });
     });
     navigation.append(control);
     return control;
@@ -177,7 +241,12 @@ export function mountCommunication(anchor, search, navigateWelcome) {
   let navigationDone;
   let navigationFailed;
   let navigationLanguage;
+  let navigationBoundary;
+  let captureRequested = false;
+  let articleLine;
+  let articleMicFailure;
   let microphoneDrain = null;
+  let readingGap;
   let navigationGeneration = 0;
   const navigationSpeech = createSpeech({
     onState: state => { if (state === 'error') finishNavigationPrompt(false); },
@@ -186,6 +255,25 @@ export function mountCommunication(anchor, search, navigateWelcome) {
   });
 
 
+  const localStatus = document.createElement('p');
+  localStatus.className = 'dk4-communication-status';
+  localStatus.setAttribute('role', 'status');
+  localStatus.setAttribute('aria-atomic', 'true');
+  navigation.before(localStatus);
+  const articleMicrophone = createLocalArticleMicrophone({
+    onChange: render,
+    onCommand: command => articles.handleReading(command),
+    onFailure(reason) { articleMicFailure = reason; render(); },
+    onTraining(state, command, number) {
+      const copy = localCopy[language()];
+      const messages = {
+        waiting: copy[2], say: command && copy[3] + ' „' + command + '“ (' + number + '/5)',
+        ready: copy[6], sessionReady: copy[7]
+      };
+      localStatus.textContent = messages[state] || localFeedback[language()][state] || copy[5];
+      if (!articleMicrophone.training) resumeMenuMicrophone();
+    }
+  });
   const openTab = region.querySelector('.dk4-microphone-link');
   const standaloneUrl = new URL(location.href);
   const debugOutput = standaloneUrl.searchParams.get('dk4voiceqa') === '1'
@@ -222,7 +310,6 @@ export function mountCommunication(anchor, search, navigateWelcome) {
     return control;
   }
 
-  /* Legacy voice toggle retained in source for compatibility but not shown in blind UI. */
   const voice = button('voice', welcomeStatus.id, () => {
     voiceEnabled = !voiceEnabled;
     savePreference(voiceKey, voiceEnabled);
@@ -230,28 +317,60 @@ export function mountCommunication(anchor, search, navigateWelcome) {
     if (voiceEnabled) playWelcome();
     else {
       showReplay = false;
+      articles.suspendReading();
       stopWelcome();
+      navigation.hidden = false;
+      requestMicrophone();
     }
   });
   const microphone = button('microphone', microphoneStatus.id, () => {
     // A pending first start may be stuck: a click must retry, not disable it.
-    microphoneEnabled = microphoneState !== 'active';
+    microphoneEnabled = microphoneState !== 'active' && !articleMicrophone.running;
     savePreference(microphoneKey, microphoneEnabled);
     if (microphoneEnabled) {
       manualMicRequired = false;
+      if (articleLine !== undefined) {
+        captureRequested = false;
+        articleMicFailure = undefined;
+        if (readingGap) advanceReading(readingGap);
+        else startArticleMicrophone();
+        render();
+        return;
+      }
+      articles.suspendReading();
       stopWelcome();
       const drain = releaseMicrophone();
       listeningRetryCount = 0;
       if (drain) drain.then(requestMicrophone);
       else requestMicrophone();
     } else {
+      captureRequested = false;
+      articleMicFailure = undefined;
+      articleMicrophone.stop();
       stopListening('micStopped');
     }
   });
   const replay = button('welcome', welcomeStatus.id, playWelcome);
+  const setup = button('local-commands', microphoneStatus.id, () => {
+    if (articleMicrophone.training) {
+      articleMicrophone.stop();
+      localStatus.textContent = '';
+      resumeMenuMicrophone();
+      return;
+    }
+    stopWelcome();
+    navigation.hidden = false;
+    microphoneEnabled = true;
+    savePreference(microphoneKey, true);
+    const drain = releaseMicrophone();
+    if (!drain) stopListening();
+    // Request the local stream within the actual button gesture.
+    articleMicrophone.train(language());
+  });
   const articles = createArticleNavigation({
-    language, speak: speakNavigation, silence: stopNavigation,
-    resume: () => requestMicrophone(), microphone,
+    language, speak: speakNavigation,
+    resume: resumeMenuMicrophone,
+    microphone, microphoneStatus, listenBetweenParts, interruptReading,
     mainPrompt: () => welcomeNavigation[language()].prompt,
     returnToMain: () => {
       navigateWelcome(2, true);
@@ -268,15 +387,26 @@ export function mountCommunication(anchor, search, navigateWelcome) {
     });
     region.setAttribute('aria-label', copy.title);
     region.dataset.voiceEnabled = String(voiceEnabled);
-    region.dataset.microphoneState = microphoneState;
+    region.dataset.microphoneState = articleMicrophone.active ? 'active' : microphoneState;
+    region.dataset.articleMicrophone = articleMicrophone.active ? 'active' : 'idle';
     region.dataset.welcomeState = welcomeState;
-    voice.hidden = true;
     voice.textContent = voiceEnabled ? copy.voiceOff : copy.voiceOn;
-    microphone.textContent = microphoneState === 'idle' ? copy.micOn : copy.micOff;
+    microphone.textContent = microphoneState === 'active' || articleMicrophone.running ? copy.micOff : copy.micOn;
+    const calibration = localCopy[lang];
+    const feedback = localFeedback[lang];
+    setup.textContent = articleMicrophone.training ? calibration[1]
+      : articleMicrophone.configured(lang) ? feedback.configured : calibration[0];
+    setup.hidden = !articleMicrophone.available() || policyBlocksMicrophone();
     replay.textContent = copy.replay;
     replay.hidden = !voiceEnabled || !showReplay;
     const welcomeText = copy[welcomeMessage] || '';
-    const microphoneText = copy[microphoneMessage] || '';
+    let microphoneText = copy[microphoneMessage] || '';
+    if (articleLine !== undefined && microphoneEnabled) {
+      if (articleMicrophone.active) microphoneText = feedback.listening;
+      else if (articleMicFailure) microphoneText = feedback[articleMicFailure];
+      else if (articleMicrophone.running) microphoneText = feedback.starting;
+      else if (!articleMicrophone.configured(lang)) microphoneText = feedback.untrained;
+    }
     openTab.textContent = copy.openTab;
     openTab.hidden = !embedded || !['frameBlocked', 'denied', 'unavailable', 'failed'].includes(microphoneMessage);
     if (welcomeStatus.textContent !== welcomeText) welcomeStatus.textContent = welcomeText;
@@ -301,7 +431,46 @@ export function mountCommunication(anchor, search, navigateWelcome) {
     navigationSpeech.stop();
   }
 
+  function clearReadingGap() {
+    if (!readingGap) return;
+    clearTimeout(readingGap.timer);
+    readingGap = undefined;
+  }
+
+  function stopArticleCapture() {
+    captureRequested = false;
+    articleLine = undefined;
+    articleMicFailure = undefined;
+    if (articleMicrophone.training) localStatus.textContent = '';
+    articleMicrophone.stop();
+  }
+
+  function interruptReading() {
+    clearReadingGap();
+    stopArticleCapture();
+    stopNavigation();
+  }
+
+  function advanceReading(gap) {
+    if (readingGap !== gap) return;
+    clearReadingGap();
+    gap.next();
+  }
+
+  function listenBetweenParts(next) {
+    if (articleMicrophone.running || !voiceEnabled || !microphoneEnabled || manualMicRequired || policyBlocksMicrophone()) {
+      next();
+      return;
+    }
+    const gap = { next, timer: setTimeout(() => advanceReading(gap), 3500) };
+    readingGap = gap;
+    requestMicrophone();
+  }
+
   function stopWelcome() {
+    clearTimeout(welcomeMicrophoneTimer);
+    startingAfterWelcome = false;
+    stopArticleCapture();
     stopNavigation();
     // Clear the attempt before pause so a rejected superseded play cannot change the UI.
     welcomeAttempt = undefined;
@@ -319,6 +488,7 @@ export function mountCommunication(anchor, search, navigateWelcome) {
     showReplay = true;
     welcomeMessage = error?.name === 'NotAllowedError' ? 'blocked' : 'audioError';
     render();
+    requestMicrophone();
   }
 
   function playWelcome() {
@@ -327,7 +497,7 @@ export function mountCommunication(anchor, search, navigateWelcome) {
     navigation.hidden = true;
     const generation = navigationGeneration;
     const drain = releaseMicrophone();
-    const source = new URL('./welcome/' + language() + '.mp3', import.meta.url).href;
+    const source = new URL('./welcome/' + language() + '-menu.mp3?v=4', import.meta.url).href;
     if (player.src !== source) player.src = source;
     else player.currentTime = 0;
     if (drain) {
@@ -356,7 +526,15 @@ export function mountCommunication(anchor, search, navigateWelcome) {
     showReplay = false;
     stopWelcome();
     if (restoreFocus) microphone.focus();
-    articles.announceMain();
+    navigation.hidden = false;
+    articles.reset();
+    if (!microphoneEnabled || !inBlindMode()) return;
+    // Let the browser release the player's audio focus before acquiring input.
+    startingAfterWelcome = true;
+    listeningRetryCount = 0;
+    microphoneMessage = 'waiting';
+    render();
+    welcomeMicrophoneTimer = setTimeout(requestMicrophone, recognitionRestartDelay);
   });
 
   function readNavigationLine() {
@@ -367,7 +545,9 @@ export function mountCommunication(anchor, search, navigateWelcome) {
       return;
     }
     navigationPromptTimeout = setTimeout(() => finishNavigationPrompt(false), 45000);
-    navigationSpeech.read(line, navigationLanguage);
+    if (articleLine !== undefined) articleLine = line;
+    articleMicrophone.readingLine(line);
+    navigationSpeech.read(line, navigationLanguage, undefined, navigationBoundary);
   }
 
   function releaseMicrophone() {
@@ -375,7 +555,21 @@ export function mountCommunication(anchor, search, navigateWelcome) {
     return microphoneDrain;
   }
 
-  function speakNavigation(value, { locale = language(), done, failed } = {}) {
+  function startArticleMicrophone() {
+    if (!voiceEnabled || !microphoneEnabled || captureRequested || policyBlocksMicrophone()) return;
+    if (!articleMicrophone.configured(language())) return;
+    captureRequested = true;
+    const ready = articleMicrophone.start(language());
+    articleMicrophone.readingLine(articleLine || '');
+    return ready;
+  }
+
+  function speakNavigation(value, { locale = language(), done, failed, article = false, onBoundary } = {}) {
+    if (!article) stopArticleCapture();
+    else {
+      articleLine = '';
+      render();
+    }
     stopNavigation();
     const generation = navigationGeneration;
     navigationPromptActive = true;
@@ -383,10 +577,17 @@ export function mountCommunication(anchor, search, navigateWelcome) {
     navigationDone = done;
     navigationFailed = failed;
     navigationLanguage = locale;
+    navigationBoundary = onBoundary;
     const begin = () => {
       if (generation !== navigationGeneration) return;
-      if (voiceEnabled) readNavigationLine();
-      else finishNavigationPrompt();
+      const read = () => {
+        if (generation !== navigationGeneration) return;
+        if (voiceEnabled) readNavigationLine();
+        else finishNavigationPrompt();
+      };
+      const ready = article && startArticleMicrophone();
+      if (ready) ready.then(read);
+      else read();
     };
     const drain = releaseMicrophone();
     if (drain) drain.then(begin);
@@ -395,23 +596,30 @@ export function mountCommunication(anchor, search, navigateWelcome) {
 
   function stopListening(message = '', abort = true) {
     const active = recognition;
+    const shouldAbort = active && abort && !recognitionEnded;
     recognition = undefined;
-    permissionAttempt = undefined;
+    recognitionEnded = false;
+    clearTimeout(resultGraceTimer);
+    clearTimeout(welcomeMicrophoneTimer);
     clearTimeout(recognitionTimeout);
     clearTimeout(listeningRetryTimer);
     listeningGeneration++;
     microphoneState = 'idle';
     microphoneMessage = message;
-    if (active && abort) {
+    if (shouldAbort) {
       microphoneDrain = new Promise(resolve => {
-        active.onend = () => {
+        const settle = () => {
+          clearTimeout(fallback);
+          active.onend = null;
           setTimeout(() => {
             microphoneDrain = null;
             resolve();
           }, recognitionRestartDelay);
         };
+        const fallback = setTimeout(settle, 1000);
+        active.onend = settle;
       });
-      active.abort();
+      try { active.abort(); } catch { active.onend?.(); }
     }
     render();
   }
@@ -444,6 +652,11 @@ export function mountCommunication(anchor, search, navigateWelcome) {
     startListening();
   }
 
+  function resumeMenuMicrophone() {
+    if (microphoneDrain) retryListening();
+    else requestMicrophone();
+  }
+
   function retryListening() {
     const generation = listeningGeneration;
     const restart = () => {
@@ -454,7 +667,7 @@ export function mountCommunication(anchor, search, navigateWelcome) {
   }
 
   function startListening() {
-    if (!inBlindMode() || !microphoneEnabled || manualMicRequired || recognition || permissionAttempt || welcomeAttempt || navigationPromptActive || microphoneDrain || document.hidden) return;
+    if (!inBlindMode() || !microphoneEnabled || manualMicRequired || recognition || welcomeAttempt || navigationPromptActive || articleMicrophone.running || microphoneDrain || document.hidden) return;
     if (policyBlocksMicrophone()) {
       stopListening(embedded ? 'frameBlocked' : 'denied');
       return;
@@ -467,32 +680,66 @@ export function mountCommunication(anchor, search, navigateWelcome) {
     const lang = language();
     const attempt = new Recognition();
     recognition = attempt;
+    recognitionEnded = false;
+    const mainAtStart = articles.state() === 'hlavní nabídka';
     microphoneState = 'pending';
     microphoneMessage = 'waiting';
     render();
     attempt.lang = locales[lang];
     attempt.interimResults = false;
-    if (lang === 'cs' || lang === 'sk') attempt.maxAlternatives = 3;
+    if (mainAtStart || lang === 'cs' || lang === 'sk') attempt.maxAlternatives = 3;
 
     function failed(event, ended = false) {
       if (recognition !== attempt) return;
       const error = event?.error || event?.name || '';
-      // Transient first-start failure after the welcome: retry without a click.
-      const retry = (!error || ['no-speech', 'aborted', 'timeout'].includes(error)) && listeningRetryCount < 2 && microphoneEnabled && inBlindMode();
+      if (readingGap) {
+        const gap = readingGap;
+        if (error && !['no-speech', 'aborted', 'timeout'].includes(error)) manualMicRequired = true;
+        stopListening(manualMicRequired ? microphoneFailure(error) : '', !ended);
+        advanceReading(gap);
+        return;
+      }
+      // Android may briefly report capture or service errors while starting.
+      const transientStartupError = startingAfterWelcome && [
+        'audio-capture', 'network', 'InvalidStateError', 'NotReadableError'
+      ].includes(error);
+      const retryLimit = mainAtStart ? 4 : 2;
+      const retry = (!error || transientStartupError || ['no-speech', 'aborted', 'timeout'].includes(error)) &&
+        listeningRetryCount < retryLimit && microphoneEnabled && inBlindMode();
       if (retry) listeningRetryCount++;
       stopListening(retry ? 'waiting' : microphoneFailure(error), !ended);
       if (retry) {
         manualMicRequired = false;
         retryListening();
-      } else manualMicRequired = true;
+      } else {
+        startingAfterWelcome = false;
+        manualMicRequired = true;
+      }
     }
 
     attempt.onaudiostart = () => {
       if (recognition !== attempt) return;
+      startingAfterWelcome = false;
+      if (document.hidden) {
+        stopListening();
+        return;
+      }
+      clearTimeout(recognitionTimeout);
+      recognitionTimeout = setTimeout(() => failed({ error: 'timeout' }), 30000);
       microphoneState = 'active';
-      listeningRetryCount = 0;
       microphoneMessage = 'listening';
+      if (readingGap) {
+        const gap = readingGap;
+        clearTimeout(gap.timer);
+        gap.timer = setTimeout(() => advanceReading(gap), 1500);
+      }
       render();
+    };
+    attempt.onspeechstart = () => {
+      if (recognition !== attempt || !readingGap) return;
+      const gap = readingGap;
+      clearTimeout(gap.timer);
+      gap.timer = setTimeout(() => advanceReading(gap), 4500);
     };
     attempt.onaudioend = () => {
       if (recognition !== attempt) return;
@@ -502,32 +749,31 @@ export function mountCommunication(anchor, search, navigateWelcome) {
     };
     attempt.onresult = event => {
       if (recognition !== attempt) return;
-      const result = event.results[event.resultIndex];
-      const question = result?.[0]?.transcript?.trim();
-      if (!question) {
-        reportRecognition(attempt.lang, articles.state(), 'prázdný přepis');
-        failed();
-        return;
-      }
-      const command = normalizeVoice(question);
-      const commands = welcomeNavigation[lang].commands;
-      let destination = commands.findIndex(pattern => pattern.test(command));
+      const result = Array.from(event.results).slice(event.resultIndex || 0)
+        .find(item => item.isFinal !== false && Array.from(item).some(option => option.transcript?.trim()));
+      if (!result) return;
       const state = articles.state();
-      const pointLike = (lang === 'cs' || lang === 'sk') &&
-        /^(?:prosim )?(?:bod(?: |[0-9]|$)|(?:bol|bot) ?[a-z0-9]*(?: prosim)?$)/.test(command);
-      // An alternative can disambiguate a point command, never a general question.
-      if (destination === -1 && pointLike &&
-          Array.from(result).slice(1).some(option => commands[1].test(normalizeVoice(option.transcript)))) {
-        destination = 1;
-      }
+      const { question, destination } = pickWelcomeOption(result, lang, state === 'hlavní nabídka');
+      if (!question) return;
+      clearTimeout(resultGraceTimer);
+      listeningRetryCount = 0;
+      const command = normalizeVoice(question);
       const microphoneCommand = microphoneCommands[lang].includes(command);
       const outcome = microphoneCommand ? null : articles.handle(command, destination);
       if (outcome) {
         reportRecognition(attempt.lang, state, outcome, state === 'názvosloví' && destination === -1 ? null : result);
+        if (recognition === attempt && recognitionEnded) {
+          stopListening('', false);
+          retryListening();
+        }
+        return;
+      }
+      if (readingGap) {
+        advanceReading(readingGap);
         return;
       }
       if (destination !== -1) {
-        const routes = ['osm kroků', 'šest témat', 'návrat', 'názvosloví'];
+        const routes = ['osm kroků', 'témata', 'návrat', 'názvosloví'];
         reportRecognition(attempt.lang, state, routes[destination], result);
         const introduction = navigateWelcome(destination, true);
         if (destination < 2) articles.start(destination);
@@ -538,12 +784,14 @@ export function mountCommunication(anchor, search, navigateWelcome) {
         });
       } else if (microphoneCommand) {
         reportRecognition(attempt.lang, state, 'povel mikrofonu', result);
-        attempt.onend = () => {
+        const restart = () => {
           if (recognition !== attempt) return;
           stopListening('', false);
           retryListening();
         };
-      } else if (pointLike || navigationCommandPrefixes[lang].test(command)) {
+        if (recognitionEnded) restart();
+        else attempt.onend = restart;
+      } else if (closingChoice(command, lang) >= 0 || navigationCommandPrefixes[lang].test(command)) {
         reportRecognition(attempt.lang, state, 'neplatný navigační povel', result);
         stopListening('waiting');
         retryListening();
@@ -557,31 +805,59 @@ export function mountCommunication(anchor, search, navigateWelcome) {
       if (recognition === attempt) reportRecognition(attempt.lang, articles.state(), 'chyba rozpoznávače: ' + event.error);
       failed(event, true);
     };
-    attempt.onend = () => failed({ error: 'no-speech' }, true);
-    recognitionTimeout = setTimeout(() => failed({ error: 'timeout' }), 30000);
+    attempt.onend = () => {
+      if (recognition !== attempt) return;
+      recognitionEnded = true;
+      if (readingGap) {
+        failed({ error: 'no-speech' }, true);
+        return;
+      }
+      microphoneState = 'pending';
+      microphoneMessage = 'waiting';
+      render();
+      resultGraceTimer = setTimeout(() => failed({ error: 'no-speech' }, true), recognitionResultGrace);
+    };
+    recognitionTimeout = setTimeout(() => failed({ error: 'timeout' }), startingAfterWelcome ? 8000 : 30000);
     try { attempt.start(); } catch (error) { failed(error, true); }
   }
 
   function suspend() {
+    clearReadingGap();
     articles.reset();
     stopWelcome();
     stopListening();
   }
 
   document.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || (!recognition && !permissionAttempt) || document.querySelector('dialog[open]')) return;
+    if (event.key !== 'Escape' || (!recognition && !startingAfterWelcome && !articleMicrophone.running) || document.querySelector('dialog[open]')) return;
     microphoneEnabled = false;
+    startingAfterWelcome = false;
     savePreference(microphoneKey, false);
+    articleMicrophone.stop();
     stopListening('micStopped');
   });
   new MutationObserver(() => {
     suspend();
-    if (voiceEnabled && inBlindMode()) playWelcome();
+    if (!inBlindMode()) return;
+    if (voiceEnabled) playWelcome();
+    else if (microphoneDrain) retryListening();
+    else requestMicrophone();
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && !permissionAttempt) suspend();
+    if (document.hidden) {
+      // Avoid cancelling the browser's permission UI during the first start.
+      if (!startingAfterWelcome) suspend();
+      return;
+    }
+    if (!inBlindMode() || !microphoneEnabled) return;
+    navigation.hidden = false;
+    if (microphoneDrain) retryListening();
+    else requestMicrophone();
   });
-  window.addEventListener('pagehide', suspend);
+  window.addEventListener('pagehide', () => {
+    suspend();
+    articleMicrophone.dispose();
+  });
   document.addEventListener('dk4:spoken-answer-finished', () => {
     if (microphoneDrain) retryListening();
     else startListening();
@@ -595,11 +871,12 @@ export function mountCommunication(anchor, search, navigateWelcome) {
     if (!inBlindMode()) { suspend(); region.hidden = true; }
     else {
       region.hidden = false;
-      microphoneEnabled = true;
       manualMicRequired = false;
-      voiceEnabled = true;
+      listeningRetryCount = 0;
+      navigation.hidden = false;
       render();
-      if (voiceEnabled) playWelcome(); else requestMicrophone();
+      if (voiceEnabled) playWelcome();
+      else requestMicrophone();
     }
   });
   region.hidden = !inBlindMode();

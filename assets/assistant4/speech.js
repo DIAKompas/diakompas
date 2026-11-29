@@ -19,7 +19,7 @@ export function createSpeech({ onState, onVoices, onEnd }) {
     onState('idle');
   }
 
-  function read(text, language, voiceId) {
+  function read(text, language, voiceId, onBoundary) {
     const matching = voices(language);
     const voice = matching.find(candidate => candidate.voiceURI === voiceId)
       || matching.find(candidate => candidate.default) || matching[0];
@@ -33,6 +33,9 @@ export function createSpeech({ onState, onVoices, onEnd }) {
     utterance.lang = locales[language] || locales.cs;
     if (voice) utterance.voice = voice;
     utterance.rate = 0.95;
+    if (onBoundary) utterance.onboundary = event => {
+      if (current === utterance && event.name === 'word') onBoundary(event.charIndex);
+    };
     // If no matching voice is installed, let the browser attempt its language fallback.
     utterance.onstart = () => { if (current === utterance) onState('speaking'); };
     const finish = state => {

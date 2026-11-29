@@ -1,4 +1,4 @@
-import { mountCommunication, shouldSpeak } from './accessibility.js?v=closing-menu';
+import { mountCommunication, shouldSpeak } from './accessibility.js?v=local-v5-handoff-20261129';
 import { assistantCopy } from './copy.js?v=rocketbox-f020';
 import { createSpeech } from './speech.js?v=voice-pr38';
 

@@ -1,6 +1,6 @@
 # Spoken welcome recordings
 
-The site plays these MP3 recordings in its active language. When playback ends, the site starts speech recognition. The browser controls autoplay and microphone permissions. The microphone button retries activation if needed.
+The site plays the `*-menu.mp3` recording for its active language. These files append the two localized main-menu choices to the original greeting and use the same Piper voices. Speech recognition starts when the complete recording ends. The browser controls autoplay and microphone permissions. The microphone button retries activation if needed.
 
 | File | Voice source |
 | --- | --- |

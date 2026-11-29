@@ -302,3 +302,19 @@ html.dk4-reduced :is(#topics .topic, #articles .article, .dk-entry-link, #dk-mod
     padding-top: 4px;
   }
 }
+
+.dk-treatment-diagram {
+  margin: 1.25rem 0;
+  padding: 0.8rem;
+  border: 1px solid #c2dbe8;
+  border-radius: 16px;
+  background: #eff8fd;
+}
+.dk-treatment-diagram img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.dk-treatment-diagram figcaption p {
+  margin-block: 0.35rem 0;
+}
