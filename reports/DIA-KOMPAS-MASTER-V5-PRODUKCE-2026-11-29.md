@@ -1,0 +1,21 @@
+# DIA Kompas 4.0 – MASTER V5 – 20261129
+
+**29. 11. 2026, 16:05 CET (Europe/Prague). Produkční vydání PASS. Hlasové ovládání má otevřenou chybu.**
+
+| Oblast | Stav | Výsledek |
+| --- | --- | --- |
+| Schválená testovací revize | PASS | `ff64b918749df2731b17f6471a6a993d4924b9b4`, původní interní verze 7, nasazení `appgdep_6b0c387656b08191808d38489e237c7f`. Tato verze je stále uložená jako samostatný bod obnovy. |
+| Úplná záloha a zkouška obnovy | PASS | `DIA-KOMPAS-MASTER-V5-20261129.bundle` s úplnou historií schváleného zdroje. SHA-256 `23c5896656d9ae74851c62d4b6c8a571a440ff2c50998b46aa9ae22e8d97a211`. `git bundle verify` i klon z archivu ověřily schválený commit. |
+| Záloha produkce a MASTER v30 | PASS | `backup/main-before-v5-20261129` ukazuje na `c29ccde00c2540e775476ac20c8245117c307e3f`. Archiv MASTER v30 má SHA-256 `57cb138b54f0d55f2a4d5314afb1a07c266a13fc155a3d18ee040b648a6b13b6`; `unzip -tq` ověřil integritu. |
+| GitHub MASTER a main | PASS | `master-v5-20261129` i `main` ukazují na `4d5022cc704136ef713f6bde287f35e3718b5b8e`. Pro GitHub Pages byly soubory z `dist` převedeny do kořene. Zachována stávající správa repozitáře, dokumentace a CI. GitHub checkout má shodu bajtů všech 246 souborů webu s předprodukčním balíkem. |
+| Produkční SEO | PASS | Zachován schválený výchozí a lokalizovaný titulek, popis, Open Graph a canonical. Z produkce zachován soubor robots.txt, mapa se všemi 105 adresami, index článků pro vyhledávače, čtyři lokalizované rozcestníky a nemocniční článek ve všech jazykových verzích. Z testovacího HTML byly odstraněny historické zápisy titulku s názvy starých verzí. |
+| Obrazové podklady | PASS v rozsahu vydání | Ověřen původ 24 nových fotorealistických ilustrací z projektu. Zahrnují 8 kroků, 2 témata, 10 jídel a 4 nejnovější články. Snímek zkumavky HbA1c vznikl samostatně. Dodaná fotografie s nedoloženou licencí nebyla publikována. Starší obrazové podklady zůstaly zachovány. |
+| Kontrola zdravotnického obsahu | PASS v kontrolovaném rozsahu | Ověřeno 23 odborných článků ve čtyřech jazycích, odkazy na odborné a regulatorní zdroje a kontrola výskytu číselných pokynů k dávkování. V přenesených článcích nebylo nalezeno individuální numerické dávkování. Vybraná tvrzení porovnána s ADA Standards of Care 2026 a EMA. Kontrola je technická a redakční, plná nezávislá klinická a nutriční revize zůstává otevřená. |
+| Veřejný web | PASS | GitHub Pages build/deployment `46276147301` úspěšný. 59 z 59 HTTP odpovědí má totožný obsah s GitHub checkoutem, včetně všech 48 změněných souborů, SEO a uchovaných nemocničních cest. Modul `.mjs` má JavaScript MIME typ. V Chromu ověřeno načtení asistenta, 8 kroků, 8 témat, 44 receptů a otevření článku. Před produkcí ověřeny také 23 léčebných článků a všechna počítadla v CZ/SK/EN/HU. |
+| Totožný soukromý MASTER | PASS | Interní verze 8, commit `549ebe6aaad956c130f2aebd1c14681a759fd576`, nasazení `appgdep_6b0c3e9a6ac88191b4783eed5cfe844f`. Webové soubory jsou bajtově shodné s webem ověřeným v GitHub checkoutu. Přihlašovací brána odpovídá. Původní interní verze 7 je stále dostupná k obnově. |
+| Stávající automatizované testy | FAIL | Běhy `46276147615` a `46276147581` očekávají šest témat a našly schválených osm. Druhý běh zaznamenal také posun stránky po návratu z mobilní čtečky ve čtyřech jazycích. Zaznamenáno v [#46](https://github.com/DIAKompas/diakompas/issues/46). |
+| Mikrofon na Androidu | Částečný PASS / FAIL / BLOCKED | Ve fyzickém testu schválené revize uživatel zaznamenal aktivní mikrofon během čtení a odezvu na „zpět“ a „přečíst“. „Stop“ selhal. Ostatní fyzické scénáře nebyly potvrzeny. Změna technologie se při nasazení neprováděla. Otevřeno [#45](https://github.com/DIAKompas/diakompas/issues/45). |
+
+Produkce [DIA Kompas](https://diakompas.github.io/diakompas/). Soukromý [MASTER pro test](https://dia-kompas-recepty-p1.fairydepot64.chatgpt.site/).
+
+Zdroje pro ověření [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site), [ADA Standards of Care 2026](https://diabetesjournals.org/care/article/49/Supplement_1/S183/163934), [EMA Mounjaro](https://www.ema.europa.eu/en/medicines/human/EPAR/mounjaro).
