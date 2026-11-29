@@ -1,0 +1,25 @@
+# DIA Kompas 4.0 – testovací verze 5
+
+29. listopadu 2026 v 15:19:21 (Europe/Prague, CET)
+
+**Výsledek nasazení PASS. Hlasový souběh na fyzickém Androidu BLOCKED.**
+
+| Oblast | Stav | Zjištění |
+| --- | --- | --- |
+| Záloha před změnami | PASS | Z aktuální revize v4 `2d5d9a74891ea206a491cb8b6de5b3268b02c612` vznikl tag `backup/diakompas-v4-before-local-mic-20261129` a úplný Git bundle `diakompas-v4-restorable-20261129.bundle`. SHA-256 `5fc9c67bf42ce96265b41b77b8123696b6929ca0d29ee205d8b96ec31922aa22`. `git bundle verify` prošel a z bundle se obnovil a otevřel přesný commit. K dispozici zůstává předchozí soukromé nasazení `appgdep_6b0c2d764e888191aae1f94547177aa0`. |
+| Whisper Tiny, lokální prototyp | FAIL pro živé přerušení | Vícejazyčný kvantovaný model `ggml-tiny-q5_1.bin`, 32 152 673 bajtů, inference v nativním `whisper.cpp` ve dvou vláknech. CZ 2/5, SK 1/5, EN 4/5, HU 0/5 u čistých syntetických povelů, 0/20 při překrytí nezpracovaným čteným textem. Mediány zkoušek 2,11–2,47 s podle jazyka na vykonávacím počítači. WebAssembly a WebGPU na fyzickém Androidu nebyly měřeny. Model není součástí webu. |
+| Lehký lokální rozpoznávač | PASS v simulaci | AudioWorklet, mono resampling na 16 kHz, detekce začátku a konce řeči, 12 kepstrálních koeficientů a porovnání s hlasovými vzory metodou DTW. Každý z pěti povelů se při prvním nastavení vysloví dvakrát. Každý jazyk má vlastní profil. V prohlížeči se ukládají pouze odvozené charakteristiky, nikoli zvuk. Běžná navigace a poslech po zastavení či pozastavení používají stávající Web Speech API. |
+| Přerušení při slabém a silném rušení | PASS pro čisté syntetické vzorky, FAIL pro plný překryv | 20/20 čistých povelů ze stejného syntetického hlasu s jinou amplitudou, tempem a nízkým šumem. 16/20 po simulovaném zeslabení rušení na 12 % (CZ 5, SK 5, EN 1, HU 5), 0/20 při plném překryvu z testovací sady. Žádný falešný povel v testovaných oknech samotného syntetického čtení. Měření nelze zobecnit na lidské mluvčí. |
+| Ověření na fyzickém Androidu | BLOCKED | K dispozici nebyl fyzický Android se souběžným přehráváním a snímáním mikrofonu. Zůstává k ověření skutečný útlum ozvěny, přesnost mluvčího a end-to-end zpoždění. Audiovstup požaduje potlačení ozvěny a šumu, povely s nízkou jistotou aplikace ignoruje. Bez použitelného potlačení ozvěny se uvolní vstup a zůstávají ruční ovladače a dosavadní poslech mezi úseky. |
+| Přivítání, navigace, závěrečná nabídka | PASS v simulaci | V CZ, SK, EN a HU prošlo 16 kontrol na jazyk. Simulace ověřila začátek poslechu po uvítání, přechody mezi hlavní a závěrečnou nabídkou, kroky, témata, výběr článku, pauzu, pokračování, opakování, stop, návrat a Názvosloví. Při chybě čtení má čtečka dostupné všechny tři volby a hlášení o chybě. |
+| 16 fotografií | PASS | Osm různých lokálních ilustračních snímků kroků a osm odlišných stávajících fotografií témat. Osm nových WebP má různé kontrolní součty, dohromady 287 640 bajtů. Prohlížeč zobrazil všech osm náhledů kroků a 16 jedinečných zdrojů na kartách. Dříve nasazené snímky receptů a nejnovějších článků zůstaly součástí revize. |
+| Původní snímek HbA1c | BLOCKED pro použití originálu, PASS pro náhradu | Dodaný soubor `1000001709.png` je zachycený náhled bez doloženého zdroje a licence snímku. Profil sRGB je informační součást souboru a nedokládá oprávnění k fotografii. Dohledané publikace s podobným motivem oprávnění k dodanému obrázku nedoložily. Krok 3 používá samostatně vytvořenou ilustrační zkumavku s čitelným nápisem „HbA1c - Test“ a popisem v CZ, SK, EN a HU. |
+| Regrese obsahu | PASS | Počet 44 receptů a 23 odborných článků prošel v prohlížeči ve všech čtyřech jazycích. Soubory obsahu, dosavadní obrázky receptů a článků, odborná schémata, nahrávky přivítání, robots.txt a sitemap.xml jsou shodné s výchozí revizí. MASTER v30, zálohy v2/v3, veřejný GitHub main a veřejná produkce nebyly změněny. |
+
+AudioWorklet prošel v Chromu s generovaným signálem o vzorkování 44,1 kHz a v izolovaném testu při 16, 44,1 a 48 kHz. Náhradní režim bez potlačení ozvěny byl ověřen simulací. Prošel `git diff --check` a syntaxe všech dotčených modulů. Testovací vzorky ani WAV soubory nebyly přibaleny.
+
+Vývojová větev `work/dia-kompas-v5-local-mic-20261129`. Výsledná revize `bff95b50a1df68f77417f9901b825de70b003d18`. SHA-256 artefaktu `ef58a6fb8c35f87ee7f246de8f73ebceb2ab3a02d842f09ae04f8be25124cad9`.
+
+Podklady k porovnání technologií a ověření licence: [whisper.cpp](https://github.com/ggml-org/whisper.cpp/tree/master/examples/whisper.wasm), [seznam modelů Vosk](https://alphacephei.com/vosk/models), [nalezený výukový materiál s podobným motivem HbA1c](https://www.siditalia.it/pdf/toscana/grosseto-12-2018/Aragona.pdf).
+
+Soukromá stejná adresa https://dia-kompas-recepty-p1.fairydepot64.chatgpt.site/. Nasazení `appgdep_6b0c345dbab881918b7b6afc06672e93` dokončeno. Interní revize hostingu č. 6 odpovídá projektové verzi 5 a potvrzenému zdrojovému commitu `bff95b50a1df68f77417f9901b825de70b003d18`. Odkaz otevřel přihlašovací bránu ChatGPT. Funkční kontroly proběhly v Chromu na lokálním náhledu tohoto zdroje.
