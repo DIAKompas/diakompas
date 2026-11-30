@@ -1,5 +1,5 @@
 import { createSpeech } from './speech.js?v=voice-v4-20261129';
-import { createLocalArticleMicrophone } from './local-article-microphone.js?v=local-v5-handoff-20261129';
+import { createLocalArticleMicrophone } from './local-article-microphone.js?v=two-commands-20261130';
 import { closingChoice, createArticleNavigation, normalizeVoice } from './voice-articles.js?v=local-v5-handoff-20261129';
 
 const translations = {
@@ -112,10 +112,10 @@ export function navigationDestination(command, lang, isMainMenu) {
 const recognitionResultGrace = 650;
 const recognitionRestartDelay = 450;
 const localCopy = {
-  cs: ['Nastavit povely během čtení', 'Zrušit nastavení', 'Povolte mikrofon. Každý z pěti povelů vyslovte jednou. Hlas se nikam neposílá.', 'Vyslovte', 'Zkuste stejný povel znovu', 'Mikrofon se nepodařilo použít.', 'Místní povely jsou připravené.', 'Povely jsou připravené pro tuto návštěvu.'],
-  sk: ['Nastaviť príkazy počas čítania', 'Zrušiť nastavenie', 'Povoľte mikrofón. Každý z piatich príkazov vyslovte raz. Hlas sa nikam neposiela.', 'Vyslovte', 'Skúste rovnaký príkaz znova', 'Mikrofón sa nepodarilo použiť.', 'Miestne príkazy sú pripravené.', 'Príkazy sú pripravené pre túto návštevu.'],
-  en: ['Set up commands during reading', 'Cancel setup', 'Allow microphone access. Say each of the five commands once. Your audio stays on this device.', 'Say', 'Try the same command again', 'The microphone could not be used.', 'Local commands are ready.', 'Local commands are ready for this visit.'],
-  hu: ['Felolvasási parancsok beállítása', 'Beállítás megszakítása', 'Engedélyezze a mikrofont. Mind az öt parancsot egyszer mondja ki. A hang az eszközén marad.', 'Mondja ki', 'Mondja ki újra ugyanazt', 'A mikrofon nem használható.', 'A helyi parancsok használhatók.', 'A parancsok erre a látogatásra használhatók.']
+  cs: ['Nastavit povely během čtení', 'Zrušit nastavení', 'Povolte mikrofon. Každý ze dvou povelů vyslovte třikrát. Hlas se nikam neposílá.', 'Vyslovte', 'Zkuste stejný povel znovu', 'Mikrofon se nepodařilo použít.', 'Místní povely jsou připravené.', 'Povely jsou připravené pro tuto návštěvu.'],
+  sk: ['Nastaviť príkazy počas čítania', 'Zrušiť nastavenie', 'Povoľte mikrofón. Každý z dvoch príkazov vyslovte trikrát. Hlas sa nikam neposiela.', 'Vyslovte', 'Skúste rovnaký príkaz znova', 'Mikrofón sa nepodarilo použiť.', 'Miestne príkazy sú pripravené.', 'Príkazy sú pripravené pre túto návštevu.'],
+  en: ['Set up commands during reading', 'Cancel setup', 'Allow microphone access. Say each of the two commands three times. Your audio stays on this device.', 'Say', 'Try the same command again', 'The microphone could not be used.', 'Local commands are ready.', 'Local commands are ready for this visit.'],
+  hu: ['Felolvasási parancsok beállítása', 'Beállítás megszakítása', 'Engedélyezze a mikrofont. Mindkét parancsot háromszor mondja ki. A hang az eszközén marad.', 'Mondja ki', 'Mondja ki újra ugyanazt', 'A mikrofon nem használható.', 'A helyi parancsok használhatók.', 'A parancsok erre a látogatásra használhatók.']
 };
 const localFeedback = {
   cs: { incomplete: 'Nácvik vypršel. Povely se neuložily.', denied: 'Chrome nepovolil přístup k mikrofonu.', noEcho: 'Chrome neposkytl potlačení ozvěny. Během čtení použijte tlačítka.', unavailable: 'Poslech během čtení se nespustil. Použijte tlačítka nebo zkuste mikrofon zapnout znovu.', untrained: 'Povely během čtení ještě nejsou nastavené.', starting: 'Spouštím poslech během čtení.', listening: 'Mikrofon poslouchá během čtení.', configured: 'Povely během čtení jsou nastavené. Nastavit znovu' },
@@ -267,7 +267,7 @@ export function mountCommunication(anchor, search, navigateWelcome) {
     onTraining(state, command, number) {
       const copy = localCopy[language()];
       const messages = {
-        waiting: copy[2], say: command && copy[3] + ' „' + command + '“ (' + number + '/5)',
+        waiting: copy[2], say: command && copy[3] + ' „' + command + '“ (' + number + '/6)',
         ready: copy[6], sessionReady: copy[7]
       };
       localStatus.textContent = messages[state] || localFeedback[language()][state] || copy[5];
