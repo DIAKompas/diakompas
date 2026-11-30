@@ -88,7 +88,7 @@ export function classifyCommand(frames, templates) {
   const scores = templates.map((examples, index) => ({
     index,
     distance: Math.min(...examples.map(example => commandDistance(frames, example))),
-    limit: examples.length === 1 ? 11 : Math.min(27, Math.max(12, commandDistance(...examples) * 1.7 + 5))
+    limit: examples.length === 1 ? 11 : Math.min(27, Math.max(12, Math.max(...examples.flatMap((a, i) => examples.slice(i + 1).map(b => commandDistance(a, b)))) * 1.7 + 5))
   })).sort((a, b) => a.distance - b.distance);
   const [first, runnerUp] = scores;
   return first.distance < first.limit && first.distance < runnerUp.distance * 0.72 ? first.index : -1;
