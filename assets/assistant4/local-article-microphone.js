@@ -2,19 +2,19 @@ import { classifyCommand, commandFeatures } from './command-features.mjs?v=hando
 import { normalizeVoice } from './voice-articles.js?v=local-v5-handoff-20261129';
 
 const phrases = {
-  cs: ['stop', 'pauza', 'pokračovat', 'opakovat', 'zpět'],
-  sk: ['stop', 'pauza', 'pokračovať', 'opakovať', 'späť'],
-  en: ['stop', 'pause', 'continue', 'repeat', 'go back'],
-  hu: ['állj', 'szünet', 'folytatás', 'ismétlés', 'vissza']
+  cs: ['opakovat', 'návrat'],
+  sk: ['opakovať', 'návrat'],
+  en: ['repeat', 'go back'],
+  hu: ['ismétlés', 'vissza']
 };
-const resultsKey = 'dk-local-command-templates-v1';
+const resultsKey = 'dk-local-command-templates-v2';
 const engineAvailable = () => Boolean(window.AudioContext && window.AudioWorkletNode && navigator.mediaDevices?.getUserMedia);
 
 function loadTemplates(locale) {
   try {
     const templates = JSON.parse(localStorage.getItem(resultsKey + '-' + locale));
-    return Array.isArray(templates) && templates.length === 5 && templates.every(samples =>
-      Array.isArray(samples) && (samples.length === 1 || samples.length === 2) && samples.every(frames =>
+    return Array.isArray(templates) && templates.length === 2 && templates.every(samples =>
+      Array.isArray(samples) && samples.length === 3 && samples.every(frames =>
         Array.isArray(frames) && frames.length >= 10 && frames.length <= 180 && frames.every(frame =>
           Array.isArray(frame) && frame.length === 12 && frame.every(Number.isFinite)
         )
@@ -109,7 +109,7 @@ export function createLocalArticleMicrophone({ onChange, onCommand, onTraining, 
       silence.gain.value = 0;
       source.connect(node).connect(silence).connect(audio.destination);
       clearTimeout(current.timeout);
-      const trained = Array.from({ length: 5 }, () => []);
+      const trained = Array.from({ length: 2 }, () => []);
       if (train) {
         current.timeout = setTimeout(() => failure('incomplete'), 30000);
         onTraining('say', phrases[locale][0], 1);
@@ -119,10 +119,10 @@ export function createLocalArticleMicrophone({ onChange, onCommand, onTraining, 
         const frames = commandFeatures(data);
         if (frames.length < 12) return;
         if (train) {
-          const index = current.example;
+          const index = Math.floor(current.example / 3);
           clearTimeout(current.timeout);
           trained[index].push(frames.map(frame => Array.from(frame)));
-          if (++current.example === phrases[locale].length) {
+          if (++current.example === phrases[locale].length * 3) {
             let persistent = true;
             temporary.set(locale, trained);
             try { localStorage.setItem(resultsKey + '-' + locale, JSON.stringify(trained)); }
@@ -131,7 +131,7 @@ export function createLocalArticleMicrophone({ onChange, onCommand, onTraining, 
             onTraining(persistent ? 'ready' : 'sessionReady');
           } else {
             current.timeout = setTimeout(() => failure('incomplete'), 30000);
-            onTraining('say', phrases[locale][current.example], current.example + 1);
+            onTraining('say', phrases[locale][Math.floor(current.example / 3)], current.example + 1);
           }
           return;
         }
