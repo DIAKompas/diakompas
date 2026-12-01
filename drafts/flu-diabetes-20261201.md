@@ -39,6 +39,6 @@ Az amerikai ajánlások nem helyettesítik a helyi oltási rendet. Az oltás alk
 
 ## Zdroje / Sources
 - CDC, Flu and People with Diabetes, 2026-09-01: https://www.cdc.gov/flu/highrisk/diabetes.html
-- ADA, Standards of Care in Diabetes—2026: https://doi.org/10.2337/dc26-s004
+- ADA, Standards of Care in Diabetes—2026: https://pmc.ncbi.nlm.nih.gov/articles/PMC12690184/
 
 Stav: DRAFT — před integrací a regresními testy.
