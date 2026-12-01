@@ -282,7 +282,7 @@ async function sectionChecks(page, lang, view, label) {
 
   await check(label + ' topic filters, calculator, about and home', async () => {
     const topics = page.locator('#topics .topic');
-    assert.equal(await topics.count(), 6);
+    assert.equal(await topics.count(), 8);
     for (const topic of await topics.all()) {
       await topic.locator('h3').click();
       assert.ok(await page.locator('#articles-view [data-open-article]:visible').count());
