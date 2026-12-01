@@ -23,11 +23,11 @@ async function geometry(page){return page.evaluate(()=>{
  const context=await browser.newContext({viewport,locale:lang,isMobile:view==='mobile',hasTouch:view==='mobile'}),page=await context.newPage(),errors=[];
  page.setDefaultTimeout(8000);page.on('pageerror',e=>errors.push(String(e)));await page.goto(origin+'?lang='+lang);await page.waitForTimeout(750);
  await check(lang,view,'exact viewport, language, grid, readable unclipped text',async()=>{
- const g=await geometry(page);assert.equal(g.width,viewport.width);assert.equal(g.height,viewport.height);assert.equal(await page.locator('html').getAttribute('lang'),lang);assert.equal(g.start.cards.length,8);assert.equal(g.topics.cards.length,6);
+ const g=await geometry(page);assert.equal(g.width,viewport.width);assert.equal(g.height,viewport.height);assert.equal(await page.locator('html').getAttribute('lang'),lang);assert.equal(g.start.cards.length,8);assert.equal(g.topics.cards.length,8);
  if(view==='mobile'){
  assert.ok(g.overflow<=2,JSON.stringify(g));
  const rows=cards=>Object.values(cards.reduce((r,c)=>{(r[Math.round(c.y)]??=[]).push(c);return r;},{})).map(r=>r.length);
- assert.deepEqual(rows(g.start.cards),[4,4]);assert.deepEqual(rows(g.topics.cards),[4,2]);
+ assert.deepEqual(rows(g.start.cards),[4,4]);assert.deepEqual(rows(g.topics.cards),[4,4]);
  for(const c of [...g.start.cards,...g.topics.cards])assert.ok(c.w>=70&&c.h>=44,JSON.stringify(c));
  assert.deepEqual(g.text.filter(t=>t.clipped),[]);assert.ok(g.text.every(t=>t.size>=(t.isExcerpt?10.5:12)));
  }else{
@@ -39,7 +39,7 @@ async function geometry(page){return page.evaluate(()=>{
  await page.locator('#topics').scrollIntoViewIfNeeded();await page.screenshot({path:path.join(out,lang+'-mobile-topics.png')});
  for(let i=0;i<7;i++)await check(lang,view,'step link '+(i+1),async()=>{await page.goto(origin+'?lang='+lang+'#zacinam');const card=page.locator('#zacinam > .wrap > .dk-start-grid > a.dk-start-card').nth(i),before=page.url();await card.click();await page.locator('#dk-modal-reader[open] h1').waitFor({state:'visible'});assert.equal(page.url(),before);assert.ok((await page.locator('#dk-modal-reader[open] .dk-modal-content').innerText()).length>300);await page.keyboard.press('Escape');});
  await page.goto(origin+'?lang='+lang+'#zacinam');await check(lang,view,'step 8 disclosure',async()=>{const b=page.locator('#zacinam .dk-start-practical>button');await b.click();assert.equal(await b.getAttribute('aria-expanded'),'true');await b.click();assert.equal(await b.getAttribute('aria-expanded'),'false');});
- for(let i=0;i<6;i++)await check(lang,view,'topic card '+(i+1),async()=>{
+ for(let i=0;i<8;i++)await check(lang,view,'topic card '+(i+1),async()=>{
    await page.locator('header a.logo').click();
    const card=page.locator('#topics .topic').nth(i);
    await card.locator('h3').click();
