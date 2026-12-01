@@ -898,5 +898,37 @@
     "published": "2026-11-23",
     "updated": "2026-11-23",
     "sourceSHA256": "4f1207140e108d14667f3681fad4b3faf895bce65d6084cb45f5d634a57568d9"
+  },
+  {
+    "id": "flu-diabetes-20261201",
+    "language": "cs",
+    "canonicalURL": "https://diakompas.github.io/diakompas/cs/clanky/flu-diabetes-20261201/",
+    "legacyURL": "https://diakompas.github.io/diakompas/#clanek-flu-diabetes-20261201",
+    "published": "2026-12-01",
+    "updated": "2026-12-01"
+  },
+  {
+    "id": "flu-diabetes-20261201",
+    "language": "sk",
+    "canonicalURL": "https://diakompas.github.io/diakompas/sk/clanky/flu-diabetes-20261201/",
+    "legacyURL": "https://diakompas.github.io/diakompas/#clanek-flu-diabetes-20261201",
+    "published": "2026-12-01",
+    "updated": "2026-12-01"
+  },
+  {
+    "id": "flu-diabetes-20261201",
+    "language": "en",
+    "canonicalURL": "https://diakompas.github.io/diakompas/en/clanky/flu-diabetes-20261201/",
+    "legacyURL": "https://diakompas.github.io/diakompas/#clanek-flu-diabetes-20261201",
+    "published": "2026-12-01",
+    "updated": "2026-12-01"
+  },
+  {
+    "id": "flu-diabetes-20261201",
+    "language": "hu",
+    "canonicalURL": "https://diakompas.github.io/diakompas/hu/clanky/flu-diabetes-20261201/",
+    "legacyURL": "https://diakompas.github.io/diakompas/#clanek-flu-diabetes-20261201",
+    "published": "2026-12-01",
+    "updated": "2026-12-01"
   }
 ]
