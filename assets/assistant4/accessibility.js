@@ -1,6 +1,6 @@
 import { createSpeech } from './speech.js?v=voice-v4-20261129';
-import { createVoiceController } from './voice-controller.mjs?v=reconstruction-20261202';
-import { closingChoice, createArticleNavigation, normalizeVoice, readerAction } from './voice-articles.js?v=reconstruction-20261202';
+import { createVoiceController } from './voice-controller.mjs?v=natural-20261202';
+import { closingChoice, createArticleNavigation, normalizeVoice, readerAction } from './voice-articles.js?v=natural-20261202';
 
 const translations = {
   cs: {
@@ -68,28 +68,24 @@ const translations = {
 const locales = { cs: 'cs-CZ', sk: 'sk-SK', en: 'en-GB', hu: 'hu-HU' };
 const welcomeNavigation = {
   cs: {
-    prompt: 'Začínám s diabetem – řekněte jedna. Témata – řekněte dva.',
     labels: ['Začínám s diabetem', 'Témata'],
     options: [/^(jedna|jeden|1|zacinam s diabetem)$/, /^(dva|dve|2|temata)$/],
     back: /^(navrat|vrat se|vratit se|(?:vratit se |vrat se |vratte se )?zpet(?: do (?:predchoziho )?menu)?)$/,
     glossary: /^nazvoslovi$/
   },
   sk: {
-    prompt: 'Začínam s diabetom – povedzte jeden. Témy – povedzte dva.',
     labels: ['Začínam s diabetom', 'Témy'],
     options: [/^(jeden|jedna|1|zacinam s diabetom)$/, /^(dva|dve|2|temy)$/],
     back: /^(navrat|vrat sa|vratit sa|(?:vrat sa |vratit sa )?spat(?: do (?:predchadzajuceho )?menu)?)$/,
     glossary: /^nazvoslovie$/
   },
   en: {
-    prompt: 'Getting started with diabetes – say one. Topics – say two.',
     labels: ['Getting started with diabetes', 'Topics'],
     options: [/^(one|1|getting started with diabetes)$/, /^(two|2|topics)$/],
     back: /^(back|go back|return)$/,
     glossary: /^glossary$/
   },
   hu: {
-    prompt: 'Első lépések a cukorbetegséggel – mondja: egy. Témák – mondja: kettő.',
     labels: ['Első lépések a cukorbetegséggel', 'Témák'],
     options: [/^(egy|1|elso lepesek a cukorbetegseggel)$/, /^(ketto|ket|2|temak)$/],
     back: /^vissza$/,
@@ -318,7 +314,7 @@ export function mountCommunication(anchor, search, navigateWelcome) {
     });
   }
 
-  function recognize(result, { phase, speaking }) {
+  function recognize(result, { phase, speaking, queueActive }) {
     const lang = language();
     if (phase === 'article' || phase === 'article-end') {
       const command = normalizeVoice(result[0].transcript);
@@ -328,45 +324,47 @@ export function mountCommunication(anchor, search, navigateWelcome) {
     const main = articles.state() === 'hlavní nabídka';
     const { question, destination } = pickWelcomeOption(result, lang, main);
     const command = normalizeVoice(question);
-    if (articles.handle(command, destination, speaking)) return;
+    if (articles.handle(command, destination, queueActive)) return;
     if (destination !== -1) selectDestination(destination);
     else if (!speaking && closingChoice(command, lang) < 0 && !navigationCommandPrefixes[lang].test(command)) {
+      controller.interrupt();
       controller.setPhase('answer');
       submitQuestion(question);
     }
   }
 
-  function speak(lines, { locale = language(), done, failed, article, phase, onBoundary } = {}) {
+  function speak(lines, { locale = language(), done, failed, article, phase, onBoundary, reminders } = {}) {
     if (!voiceEnabled) {
       controller.setPhase('menu');
       done?.();
       return;
     }
-    controller.speak(lines, { locale, done, failed, onBoundary,
+    controller.speak(lines, { locale, done, failed, onBoundary, reminders,
       phase: phase || (article ? 'article' : 'menu') });
   }
 
   const articles = createArticleNavigation({
     language, speak, resume: controller.resume, microphone, microphoneStatus, voice,
     interruptReading: controller.interrupt,
-    mainPrompt: () => welcomeNavigation[language()].prompt,
     returnToMain: () => selectDestination(2)
   });
   const playWelcomeFinish = () => {
     controller.setPhase('menu');
     syncMicrophone();
+    articles.announceMain({ afterWelcome: true });
   };
   function playWelcome() {
     if (!voiceEnabled || !inBlindMode() || document.hidden) return;
     articles.reset();
     showReplay = false;
     welcomeMessage = '';
-    controller.welcome(new URL('./welcome/' + language() + '-menu.mp3?v=4', import.meta.url).href, {
+    controller.welcome(new URL('./welcome/' + language() + '-natural.mp3?v=1', import.meta.url).href, {
       done: playWelcomeFinish,
       failed(error) {
         showReplay = true;
         welcomeMessage = error?.name === 'NotAllowedError' ? 'blocked' : 'audioError';
-        playWelcomeFinish();
+        controller.setPhase('menu');
+        syncMicrophone();
       }
     });
   }

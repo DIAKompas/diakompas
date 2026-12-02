@@ -1,5 +1,8 @@
+import { dialogue } from './voice-dialogue.mjs?v=natural-20261202';
+
 const copy = {
   cs: {
+    ending: 'Čtení je dokončeno. Řekněte Opakovat nebo Návrat.',
     title: 'Recepty',
     pick: 'Řekněte číslo nebo název receptu.',
     unavailable: 'Recept nebo jeho postup se nepodařilo otevřít.',
@@ -10,6 +13,7 @@ const copy = {
     tens: ['dvacet', 'tricet', 'ctyricet']
   },
   sk: {
+    ending: 'Čítanie je dokončené. Povedzte Opakovať alebo Návrat.',
     title: 'Recepty',
     pick: 'Povedzte číslo alebo názov receptu.',
     unavailable: 'Recept alebo jeho postup sa nepodarilo otvoriť.',
@@ -20,6 +24,7 @@ const copy = {
     tens: ['dvadsat', 'tridsat', 'styridsat']
   },
   en: {
+    ending: 'Reading is complete. Say Repeat or Go back.',
     title: 'Recipes',
     pick: 'Say the recipe number or title.',
     unavailable: 'The recipe or its instructions could not be opened.',
@@ -30,6 +35,7 @@ const copy = {
     tens: ['twenty', 'thirty', 'forty']
   },
   hu: {
+    ending: 'A felolvasás befejeződött. Mondja: Ismétlés vagy Vissza.',
     title: 'Receptek',
     pick: 'Mondja a recept számát vagy címét.',
     unavailable: 'A recept vagy az elkészítési útmutató nem nyitható meg.',
@@ -43,7 +49,7 @@ const copy = {
 
 const text = node => (node?.textContent || '').replace(/\s+/g, ' ').trim();
 
-export function createRecipeNavigation({ language, speak, silence, attachReader, readerAction, readerEnding, smallNumber, matchTitle }) {
+export function createRecipeNavigation({ language, speak, silence, attachReader, readerAction, smallNumber, matchTitle }) {
   let entries = [];
   let returnToTopic;
   let dialog;
@@ -79,7 +85,7 @@ export function createRecipeNavigation({ language, speak, silence, attachReader,
     closeRecipe();
     phase = 'list';
     speak([message, words().title, ...entries.map((entry, index) => (index + 1) + '. ' + entry.title),
-      words().pick].filter(Boolean));
+      words().pick, dialogue[language()].actions].filter(Boolean));
   }
 
   function leaveList() {
@@ -127,8 +133,9 @@ export function createRecipeNavigation({ language, speak, silence, attachReader,
     const finish = (failed = false) => {
       if (token !== generation) return;
       phase = 'choices';
-      const ending = readerEnding(language());
-      speak(failed ? [words().unavailable, ending] : ending, { phase: 'article-end' });
+      const copy = dialogue[language()];
+      speak(failed ? [words().unavailable, words().ending] : words().ending,
+        { phase: 'article-end', reminders: copy.endingReminders });
     };
     speak(lines, { article: true, done: () => finish(), failed: () => finish(true) });
   }

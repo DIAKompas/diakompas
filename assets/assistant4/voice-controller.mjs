@@ -1,6 +1,12 @@
 const automaticErrors = new Set(['no-speech', 'aborted', 'network', 'audio-capture']);
 const attemptDelay = 350;
 const echoTail = 700;
+export const voiceTiming = Object.freeze({
+  item: 3000,
+  paragraph: 2000,
+  reminders: Object.freeze([5000, 10000]),
+  finalResult: 1000
+});
 const spokenNumbers = {
   cs: ['jedna jeden', 'dva dve', 'tri', 'ctyri', 'pet', 'sest', 'sedm', 'osm'],
   sk: ['jedna jeden', 'dva dve', 'tri', 'styri', 'pat', 'sest', 'sedem', 'osem'],
@@ -56,9 +62,54 @@ export function createVoiceController({
   let startTimer;
   let endGrace;
   let echoUnavailable = false;
+  let delay;
+  let speechPending = false;
+  let finalResultTimer;
+
+  function activeInput() {
+    return audio && (!input || input.track.readyState === 'live' && !input.track.muted);
+  }
+
+  function cancelDelay() {
+    unschedule(delay?.timer);
+    delay = undefined;
+  }
+
+  function syncDelay() {
+    const current = delay;
+    if (!current) return;
+    if (speechPending || (current.needsInput && !activeInput())) {
+      if (current.timer !== undefined) {
+        unschedule(current.timer);
+        current.remaining = Math.max(0, current.remaining - (now() - current.started));
+        current.timer = undefined;
+      }
+      return;
+    }
+    if (current.timer !== undefined) return;
+    current.started = now();
+    current.timer = schedule(() => {
+      if (delay !== current) return;
+      delay = undefined;
+      current.advance();
+    }, current.remaining);
+  }
+
+  function waitBefore(advance, duration, needsInput = false) {
+    cancelDelay();
+    delay = { advance, remaining: duration, needsInput };
+    syncDelay();
+  }
+
+  function endUserSpeech() {
+    unschedule(finalResultTimer);
+    speechPending = false;
+    syncDelay();
+  }
 
   function status() {
-    const active = audio && (!input || input.track.readyState === 'live' && !input.track.muted);
+    const active = activeInput();
+    syncDelay();
     const state = !enabled ? 'off' : failure || (active ? 'active' : run || opening || retry ? 'waiting' : 'idle');
     onState({ phase, state, active: enabled && active, playback: playback?.kind, echoCancellation: Boolean(input?.echo) });
   }
@@ -116,6 +167,7 @@ export function createVoiceController({
     unschedule(endGrace);
     run = undefined;
     audio = false;
+    endUserSpeech();
     paceRetry();
     status();
   }
@@ -192,6 +244,17 @@ export function createVoiceController({
       audio = false;
       status();
     };
+    recognition.onspeechstart = () => {
+      if (run !== current || current.retiring || current.ended) return;
+      unschedule(finalResultTimer);
+      speechPending = true;
+      syncDelay();
+    };
+    recognition.onspeechend = () => {
+      if (run !== current || current.retiring || !speechPending) return;
+      unschedule(finalResultTimer);
+      finalResultTimer = schedule(endUserSpeech, voiceTiming.finalResult);
+    };
     recognition.onresult = event => {
       if (run !== current || current.retiring) return;
       for (let index = event.resultIndex ?? 0; index < event.results.length; index++) {
@@ -202,10 +265,14 @@ export function createVoiceController({
         recent = recent.filter(item => item.until > time);
         const recentSpeech = [line, ...recent.map(item => item.line)];
         const isEcho = text => recentSpeech.some(line => containsSpokenCommand(line, normalize(text), locale().key));
-        if (isEcho(spoken)) continue;
+        if (isEcho(spoken)) {
+          endUserSpeech();
+          continue;
+        }
         const alternatives = Array.from(result).filter(item => item.transcript?.trim() && !isEcho(item.transcript));
         retries = 0;
-        onResult(alternatives, { phase, speaking: Boolean(playback) });
+        onResult(alternatives, { phase, speaking: Boolean(line), queueActive: Boolean(playback) });
+        endUserSpeech();
         break;
       }
     };
@@ -261,6 +328,7 @@ export function createVoiceController({
   }
 
   function stopSpeech() {
+    cancelDelay();
     const previous = playback;
     if (!previous) return;
     playback = undefined;
@@ -285,11 +353,22 @@ export function createVoiceController({
     if (job !== playback) return;
     unschedule(job.timer);
     rememberLine();
-    const text = job.lines.shift();
-    if (text === undefined) {
-      finish(job, true);
+    const item = job.lines.shift();
+    if (item === undefined) {
+      const reminder = job.reminders.shift();
+      if (reminder === undefined) finish(job, true);
+      else {
+        const interval = voiceTiming.reminders[job.reminderIndex++];
+        waitBefore(() => {
+          job.lines.push(reminder);
+          next(job);
+        }, interval, true);
+        status();
+      }
       return;
     }
+    const text = typeof item === 'string' ? item : item.text;
+    job.pauseAfter = typeof item === 'string' ? 0 : item.pauseAfter;
     line = normalize(text);
     job.timer = schedule(() => finish(job, false), 60000);
     speech.read(text, job.locale, job.voiceId, job.onBoundary);
@@ -351,13 +430,23 @@ export function createVoiceController({
     speak(lines, options = {}) {
       stopSpeech();
       phase = options.phase || 'menu';
-      const job = { ...options, kind: phase, lines: typeof lines === 'string' ? [lines] : [...lines] };
+      const job = { ...options, kind: phase, lines: typeof lines === 'string' ? [lines] : [...lines],
+        reminders: (options.reminders || []).slice(0, voiceTiming.reminders.length), reminderIndex: 0 };
       playback = job;
       if (!canListen() || run?.mode !== transport()) retire();
       next(job);
       ensureListening();
     },
-    speechEnded() { if (playback && playback.kind !== 'welcome') next(playback); },
+    speechEnded() {
+      const job = playback;
+      if (!job || job.kind === 'welcome' || delay) return;
+      unschedule(job.timer);
+      rememberLine();
+      if (job.pauseAfter && job.lines.length) {
+        waitBefore(() => next(job), job.pauseAfter);
+        status();
+      } else next(job);
+    },
     speechFailed() { if (playback && playback.kind !== 'welcome') finish(playback, false); },
     isSpeaking(kind) { return playback?.kind === kind; },
     resume() { ensureListening(); }

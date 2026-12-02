@@ -1,5 +1,6 @@
-import { createRecipeNavigation } from './voice-recipes.js?v=reconstruction-20261202';
-import { readerAction } from './voice-controller.mjs?v=reconstruction-20261202';
+import { createRecipeNavigation } from './voice-recipes.js?v=natural-20261202';
+import { dialogue } from './voice-dialogue.mjs?v=natural-20261202';
+import { readerAction, voiceTiming } from './voice-controller.mjs?v=natural-20261202';
 export { readerAction };
 
 const copy = {
@@ -34,12 +35,9 @@ const copy = {
 };
 
 const readerCopy = {
-  cs: ['Opakovat', 'Návrat', 'Čtení je dokončeno. Řekněte Opakovat nebo Návrat.'],
-  sk: ['Opakovať', 'Návrat', 'Čítanie je dokončené. Povedzte Opakovať alebo Návrat.'],
-  en: ['Repeat', 'Go back', 'Reading is complete. Say Repeat or Go back.'],
-  hu: ['Ismétlés', 'Vissza', 'A felolvasás befejeződött. Mondja: Ismétlés vagy Vissza.']
+  cs: ['Opakovat', 'Návrat'], sk: ['Opakovať', 'Návrat'],
+  en: ['Repeat', 'Go back'], hu: ['Ismétlés', 'Vissza']
 };
-const readerEnding = lang => readerCopy[lang][2];
 
 const closingCommands = {
   cs: [/^(precist|precist jeste jednou|znovu)$/, /^(vyhledat pojmy|vysvetlit pojmy)$/, /^navrat$/],
@@ -94,7 +92,7 @@ function readingLines(body) {
   clone.querySelectorAll('nav,footer,button,[hidden],[aria-hidden="true"],script,style').forEach(node => node.remove());
   const blocks = 'article,section,div,h1,h2,h3,h4,h5,h6,p,li,dt,dd,caption,tr,th,td,blockquote,br';
   const extract = node => {
-    if (node.nodeType === Node.TEXT_NODE) return node.textContent;
+    if (node.nodeType === Node.TEXT_NODE) return node.textContent.replace(/\s+/g, ' ');
     if (node.nodeType !== Node.ELEMENT_NODE) return '';
     if (node.matches('img[alt],svg[role="img"][aria-label]') && !node.closest('figure')?.querySelector('figcaption')) {
       const label = node.getAttribute('alt') ?? node.getAttribute('aria-label');
@@ -103,7 +101,7 @@ function readingLines(body) {
     const contents = Array.from(node.childNodes, extract).join('');
     return node.matches(blocks) ? '\n' + contents + '\n' : contents;
   };
-  return extract(clone).split(/\n+/).flatMap(line => {
+  return extract(clone).split(/\n+/).map(line => line.trim()).filter(Boolean).flatMap(line => {
     const chunks = [];
     let chunk = '';
     for (const word of line.trim().split(/\s+/)) {
@@ -114,11 +112,13 @@ function readingLines(body) {
       chunk += (chunk ? ' ' : '') + word;
     }
     if (chunk) chunks.push(chunk);
-    return chunks;
+    return chunks.map((text, index) => ({
+      text, pauseAfter: index === chunks.length - 1 ? voiceTiming.paragraph : 0
+    }));
   });
 }
 
-export function createArticleNavigation({ language, speak, resume, microphone, microphoneStatus, voice, mainPrompt, returnToMain, interruptReading }) {
+export function createArticleNavigation({ language, speak, resume, microphone, microphoneStatus, voice, returnToMain, interruptReading }) {
   let menu;
   let article;
   let finished;
@@ -169,7 +169,7 @@ export function createArticleNavigation({ language, speak, resume, microphone, m
   }
 
   const recipes = createRecipeNavigation({
-    language, speak, silence: interruptReading, attachReader, readerAction, readerEnding,
+    language, speak, silence: interruptReading, attachReader, readerAction,
     smallNumber: (command, lang) => numberFor(command, 2, lang),
     matchTitle: (command, entries, lang) => titleMatch(command, entries, 2, lang)
   });
@@ -196,20 +196,25 @@ export function createArticleNavigation({ language, speak, resume, microphone, m
     });
   }
 
-  function announceMain() {
+  function announceMain({ alreadyThere = false, afterWelcome = false } = {}) {
     menu = undefined;
     finished = undefined;
-    speak(mainPrompt());
+    const copy = dialogue[language()];
+    if (alreadyThere) speak(copy.alreadyMain);
+    else speak(afterWelcome ? [] : copy.main, { reminders: copy.mainReminders });
   }
 
   function announceOverview(lines, back) {
-    readContent({ kind: 'overview', lines, back });
+    readContent({ kind: 'overview', lines: [...lines, dialogue[language()].actions], back });
   }
 
   function announceMenu(prefix = []) {
     const lines = [menu.title,
-      ...menu.items.map((item, index) => (index + 1) + '. ' + item.title),
-      words().menu[menu.kind]];
+      ...menu.items.map((item, index) => ({
+        text: (index + 1) + '. ' + item.title,
+        pauseAfter: index < menu.items.length - 1 ? voiceTiming.item : 0
+      })),
+      words().menu[menu.kind], dialogue[language()].actions];
     readContent({ kind: 'menu', lines, back: backFromMenu }, prefix);
   }
 
@@ -296,8 +301,9 @@ export function createArticleNavigation({ language, speak, resume, microphone, m
     const end = (failed = false) => {
       if (article !== context) return;
       finished = context;
-      speak(failed ? [words().unavailable, readerEnding(language())] : readerEnding(language()), {
-        phase: 'article-end', failed: resume
+      const copy = dialogue[language()];
+      speak(failed ? [words().unavailable, copy.ending] : copy.ending, {
+        phase: 'article-end', reminders: copy.endingReminders, failed: resume
       });
     };
     speak(context.lines, { locale: context.locale, article: true, done: () => end(), failed: () => end(true) });
@@ -387,8 +393,10 @@ export function createArticleNavigation({ language, speak, resume, microphone, m
         ? 'hlasová navigace receptů' : false;
     }
     if (handleReading(command)) return 'ovládání čtení článku';
+    const action = readerAction(command, language());
     if (finished?.kind === 'overview') {
-      if (destination === 2) finished.back();
+      if (destination === 2 || action === 'back') finished.back();
+      else if (action === 'repeat') readContent(finished);
       else if (!speaking) speak(words().invalid);
       return 'povel přehledu';
     }
@@ -397,16 +405,25 @@ export function createArticleNavigation({ language, speak, resume, microphone, m
       else resume();
       return 'povel článku';
     }
-    if (menu && destination === 2) {
+    if (menu && (destination === 2 || action === 'back')) {
       backFromMenu();
       return 'návrat z nabídky';
+    }
+    if (action === 'repeat') {
+      if (menu) announceMenu();
+      else announceMain();
+      return 'opakování nabídky';
+    }
+    if (!menu && action === 'back') {
+      announceMain({ alreadyThere: true });
+      return 'hlavní nabídka';
     }
     if (menu && destination === -1) {
       const lang = language();
       const item = menu.items[numberFor(command, menu.kind, lang) - 1] ||
         (menu.kind === 0 ? undefined : titleMatch(command, menu.items, menu.kind, lang));
       if (item) selectItem(item);
-      else if (!speaking) announceMenu([words().invalid]);
+      else if (!speaking) speak(words().invalid);
       return 'výběr z nabídky';
     }
     return false;

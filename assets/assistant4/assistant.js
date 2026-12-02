@@ -1,4 +1,4 @@
-import { mountCommunication, shouldSpeak } from './accessibility.js?v=reconstruction-20261202';
+import { mountCommunication, shouldSpeak } from './accessibility.js?v=natural-20261202';
 import { assistantCopy } from './copy.js?v=rocketbox-f020';
 
 const panel = document.querySelector('#dk-dialog-panel');
