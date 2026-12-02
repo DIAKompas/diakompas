@@ -1,6 +1,5 @@
-import { mountCommunication, shouldSpeak } from './accessibility.js?v=local-v5-handoff-20261129';
+import { mountCommunication, shouldSpeak } from './accessibility.js?v=reconstruction-20261202';
 import { assistantCopy } from './copy.js?v=rocketbox-f020';
-import { createSpeech } from './speech.js?v=voice-pr38';
 
 const panel = document.querySelector('#dk-dialog-panel');
 const search = document.querySelector('#search');
@@ -79,31 +78,13 @@ panel.querySelector('.dk-dialog-head').after(audioControls);
 
 let speechState = 'idle';
 let currentAnswer = '';
-let readingStage = 'idle';
 let readerReturnFocus;
 const inBlindMode = () => document.documentElement.dataset.dk4View === 'blind';
 
-const speech = createSpeech({
-  onState(state) {
-    speechState = state;
-    if (state === 'error') readingStage = 'idle';
-    render();
-  },
-  onEnd() {
-    if (!shouldSpeak()) return;
-    if (readingStage === 'answer') {
-      readingStage = 'notice';
-      speech.read((labels[language()] || labels.cs)[5], language(), voicePicker.value);
-    } else if (readingStage === 'notice') {
-      closeReader();
-    }
-  },
-  onVoices: updateVoices
-});
-
 function stopReading() {
-  readingStage = 'idle';
-  speech.stop();
+  speechState = 'idle';
+  communication.stopAnswer();
+  render();
 }
 
 function closeReader(resume = true) {
@@ -187,7 +168,7 @@ reader.addEventListener('close', () => { if (!reader.open) restoreReaderFocus();
 function updateVoices() {
   const selected = voicePicker.value;
   voicePicker.replaceChildren(new Option(copy().defaultVoice, ''));
-  const voices = speech.voices(language());
+  const voices = communication.speech.voices(language());
   for (const voice of voices) voicePicker.add(new Option(voice.name, voice.voiceURI));
   if (voices.some(voice => voice.voiceURI === selected)) voicePicker.value = selected;
   voiceLabel.hidden = voices.length < 2;
@@ -210,16 +191,19 @@ function render() {
   audioControls.dataset.speechState = speechState;
   audioControls.hidden = !inBlindMode();
   readButton.textContent = isSpeaking() ? t.stop : t.read;
-  readButton.disabled = !currentAnswer || !speech.available || !shouldSpeak();
+  readButton.disabled = !currentAnswer || !communication.speech.available || !shouldSpeak();
   voiceText.textContent = t.voice;
-  const audioMessage = speechState === 'error' ? t.audioError : speech.available ? '' : t.noVoice;
+  const audioMessage = speechState === 'error' ? t.audioError : communication.speech.available ? '' : t.noVoice;
   if (audioStatus.textContent !== audioMessage) audioStatus.textContent = audioMessage;
 }
 
 function readAnswer() {
-  if (!currentAnswer || !speech.available || !shouldSpeak()) return;
-  readingStage = 'answer';
-  speech.read(currentAnswer, language(), voicePicker.value);
+  if (!currentAnswer || !communication.speech.available || !shouldSpeak()) return;
+  speechState = 'pending';
+  render();
+  const notice = (labels[language()] || labels.cs)[5];
+  communication.readAnswer([currentAnswer, notice], language(), voicePicker.value,
+    () => closeReader(), () => { speechState = 'error'; render(); });
 }
 
 document.addEventListener('dk4:communication-mode', ({ detail }) => {
@@ -316,7 +300,9 @@ function navigateWelcome(index, spoken = false) {
   if (index === 3) return [names[2]];
 }
 
-const communicationRegion = mountCommunication(entry, search, navigateWelcome);
+const communication = mountCommunication(entry, search, navigateWelcome);
+const { region: communicationRegion } = communication;
+window.speechSynthesis?.addEventListener('voiceschanged', updateVoices);
 const requestedView = new URLSearchParams(location.search).get(viewParam);
 presentView(requestedView === 'blind');
 if (requestedView === 'standard') restoreStandardHome();

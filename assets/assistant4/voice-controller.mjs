@@ -1,0 +1,365 @@
+const automaticErrors = new Set(['no-speech', 'aborted', 'network', 'audio-capture']);
+const attemptDelay = 350;
+const echoTail = 700;
+const spokenNumbers = {
+  cs: ['jedna jeden', 'dva dve', 'tri', 'ctyri', 'pet', 'sest', 'sedm', 'osm'],
+  sk: ['jedna jeden', 'dva dve', 'tri', 'styri', 'pat', 'sest', 'sedem', 'osem'],
+  en: ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'],
+  hu: ['egy elso', 'ketto ket masodik', 'harom', 'negy', 'ot', 'hat', 'het', 'nyolc']
+};
+
+const readerPhrases = {
+  cs: [['opakovat', 'zopakovat', 'opakuj', 'zopakuj', 'o pakovat'], ['navrat', 'na vrat', 'zpet', 'vrat se', 'vratit se']],
+  sk: [['opakovat', 'zopakovat', 'opakuj', 'zopakuj', 'o pakovat'], ['navrat', 'na vrat', 'spat', 'vrat sa', 'vratit sa']],
+  en: [['repeat', 'read again'], ['go back', 'back', 'return']],
+  hu: [['ismetles', 'ismeteld', 'olvasd ujra'], ['vissza']]
+};
+
+export function readerAction(command, locale) {
+  const groups = readerPhrases[locale];
+  if (groups?.[0].includes(command)) return 'repeat';
+  if (groups?.[1].includes(command)) return 'back';
+  return null;
+}
+
+export function containsSpokenCommand(text, command, locale) {
+  const aliases = spokenNumbers[locale] || [];
+  const key = value => ' ' + value.split(' ').map(word => {
+    const index = aliases.findIndex(forms => forms.split(' ').includes(word));
+    return index < 0 ? word : String(index + 1);
+  }).join(' ') + ' ';
+  if (!command) return false;
+  const synonyms = readerPhrases[locale]?.find(group => group.includes(command)) || [command];
+  const spoken = key(text);
+  return synonyms.some(phrase => spoken.includes(key(phrase)));
+}
+
+// One capture track, one recognizer and one playback job. Data from a stopped
+// recognizer or interrupted utterance cannot change the current job.
+export function createVoiceController({
+  player, speech, getStream, newRecognition, trackSupported, locale, normalize, onState, onResult,
+  now = () => performance.now(), schedule = setTimeout, unschedule = clearTimeout
+}) {
+  let phase = 'off';
+  let enabled = false;
+  let input;
+  let opening;
+  let revision = 0;
+  let run;
+  let retry;
+  let retries = 0;
+  let failure = '';
+  let playback;
+  let line = '';
+  let recent = [];
+  let audio = false;
+  let startTimer;
+  let endGrace;
+  let echoUnavailable = false;
+
+  function status() {
+    const active = audio && (!input || input.track.readyState === 'live' && !input.track.muted);
+    const state = !enabled ? 'off' : failure || (active ? 'active' : run || opening || retry ? 'waiting' : 'idle');
+    onState({ phase, state, active: enabled && active, playback: playback?.kind, echoCancellation: Boolean(input?.echo) });
+  }
+
+  function transport() {
+    if (!enabled || phase === 'off' || phase === 'welcome' || phase === 'answer') return null;
+    if (trackSupported && !echoUnavailable) return 'track';
+    return 'native';
+  }
+
+  function canListen() { return Boolean(transport()); }
+
+  function closeInput() {
+    input?.stream.getTracks().forEach(track => track.stop());
+    input = undefined;
+  }
+
+  function clearRetry() {
+    unschedule(retry);
+    retry = undefined;
+  }
+
+  function paceRetry() {
+    clearRetry();
+    if (!canListen() || failure) return;
+    retry = schedule(() => {
+      retry = undefined;
+      ensureListening();
+    }, attemptDelay);
+  }
+
+  function retire() {
+    if (!run || run.retiring) return;
+    const current = run;
+    current.retiring = true;
+    audio = false;
+    unschedule(startTimer);
+    if (current.ended) {
+      complete(current);
+      return;
+    }
+    // Keep ownership until onend. If Chrome never sends it, wait for the user
+    // to retry after it arrives rather than racing a second capture session.
+    startTimer = schedule(() => {
+      if (run !== current) return;
+      failure = 'failed';
+      status();
+    }, 3500);
+    try { current.recognition.abort(); } catch { current.recognition.onend(); }
+  }
+
+  function complete(current) {
+    if (run !== current) return;
+    unschedule(startTimer);
+    unschedule(endGrace);
+    run = undefined;
+    audio = false;
+    paceRetry();
+    status();
+  }
+
+  function ensureListening() {
+    const mode = transport();
+    if (run && run.mode !== mode) retire();
+    if (!canListen() || run || opening || retry || failure) {
+      status();
+      return;
+    }
+    if (mode === 'native' && input) closeInput();
+    if (mode !== 'native' && !input) {
+      const token = revision;
+      opening = Promise.resolve().then(getStream).then(stream => {
+        if (token !== revision) {
+          stream.getTracks().forEach(track => track.stop());
+          return;
+        }
+        const track = stream.getAudioTracks()[0];
+        if (!track || track.readyState !== 'live') {
+          stream.getTracks().forEach(item => item.stop());
+          failure = 'unavailable';
+          return;
+        }
+        const echo = track.getSettings().echoCancellation;
+        if (echo !== true && echo !== 'all') {
+          echoUnavailable = true;
+          stream.getTracks().forEach(item => item.stop());
+          return;
+        }
+        input = { stream, track, echo: true };
+        for (const event of ['mute', 'unmute']) track.addEventListener(event, status);
+        track.addEventListener('ended', () => {
+          if (input?.track !== track) return;
+          closeInput();
+          failure = 'unavailable';
+          retire();
+          status();
+        });
+      }).catch(error => {
+        if (token !== revision) return;
+        failure = ['NotAllowedError', 'SecurityError', 'PermissionDeniedError'].includes(error?.name) ? 'denied' : 'unavailable';
+      }).finally(() => {
+        opening = undefined;
+        ensureListening();
+      });
+      status();
+      return;
+    }
+    let recognition;
+    try { recognition = newRecognition(); } catch {}
+    if (!recognition) {
+      failure = 'failed';
+      closeInput();
+      status();
+      return;
+    }
+    const current = { recognition, mode, retiring: false };
+    run = current;
+    recognition.lang = locale().tag;
+    recognition.continuous = true;
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 3;
+    recognition.onaudiostart = () => {
+      if (run !== current || current.retiring) return;
+      unschedule(startTimer);
+      audio = true;
+      current.confirmed = true;
+      status();
+    };
+    recognition.onaudioend = () => {
+      if (run !== current) return;
+      audio = false;
+      status();
+    };
+    recognition.onresult = event => {
+      if (run !== current || current.retiring) return;
+      for (let index = event.resultIndex ?? 0; index < event.results.length; index++) {
+        const result = event.results[index];
+        if (result.isFinal === false || !result[0]?.transcript?.trim()) continue;
+        const spoken = normalize(result[0].transcript);
+        const time = now();
+        recent = recent.filter(item => item.until > time);
+        const recentSpeech = [line, ...recent.map(item => item.line)];
+        const isEcho = text => recentSpeech.some(line => containsSpokenCommand(line, normalize(text), locale().key));
+        if (isEcho(spoken)) continue;
+        const alternatives = Array.from(result).filter(item => item.transcript?.trim() && !isEcho(item.transcript));
+        retries = 0;
+        onResult(alternatives, { phase, speaking: Boolean(playback) });
+        break;
+      }
+    };
+    recognition.onerror = event => {
+      if (run !== current || current.retiring) return;
+      audio = false;
+      const code = event.error;
+      if (['not-allowed', 'service-not-allowed'].includes(code)) failure = 'denied';
+      else if (!automaticErrors.has(code) || ++retries > 3) {
+        failure = code === 'audio-capture' ? 'unavailable' : code === 'network' ? 'network' : 'failed';
+      }
+      if (failure) closeInput();
+      retire();
+      status();
+    };
+    recognition.onend = () => {
+      if (run !== current) return;
+      unschedule(startTimer);
+      audio = false;
+      current.ended = true;
+      if (current.retiring) complete(current);
+      else {
+        if (!current.confirmed && ++retries > 3) failure = 'failed';
+        endGrace = schedule(() => complete(current), 450);
+        status();
+      }
+    };
+    startTimer = schedule(() => {
+      if (run !== current || audio) return;
+      if (++retries > 3) failure = 'failed';
+      retire();
+      status();
+    }, 8000);
+    try {
+      if (input) recognition.start(input.track);
+      else recognition.start();
+    } catch (error) {
+      if (error?.name === 'InvalidStateError' && ++retries <= 3) complete(current);
+      else {
+        failure = error?.name === 'NotAllowedError' ? 'denied' : 'failed';
+        closeInput();
+        complete(current);
+      }
+    }
+    status();
+  }
+
+  function rememberLine() {
+    const time = now();
+    recent = recent.filter(item => item.until > time);
+    if (line) recent.push({ line, until: time + echoTail });
+    line = '';
+  }
+
+  function stopSpeech() {
+    const previous = playback;
+    if (!previous) return;
+    playback = undefined;
+    unschedule(previous.timer);
+    rememberLine();
+    if (previous.kind === 'welcome') {
+      player.onended = player.onerror = null;
+      player.pause();
+    } else speech.stop();
+  }
+
+  function finish(job, success) {
+    if (job !== playback) return;
+    stopSpeech();
+    if (phase === 'welcome' || phase === 'answer') phase = 'menu';
+    const callback = success ? job.done : job.failed;
+    callback?.();
+    ensureListening();
+  }
+
+  function next(job) {
+    if (job !== playback) return;
+    unschedule(job.timer);
+    rememberLine();
+    const text = job.lines.shift();
+    if (text === undefined) {
+      finish(job, true);
+      return;
+    }
+    line = normalize(text);
+    job.timer = schedule(() => finish(job, false), 60000);
+    speech.read(text, job.locale, job.voiceId, job.onBoundary);
+  }
+
+  return {
+    setEnabled(value) {
+      enabled = value;
+      if (enabled) {
+        failure = '';
+        retries = 0;
+        echoUnavailable = false;
+        ensureListening();
+      } else {
+        revision++;
+        clearRetry();
+        retire();
+        closeInput();
+        status();
+      }
+    },
+    setPhase(value) {
+      phase = value;
+      if (value === 'off') {
+        stopSpeech();
+        clearRetry();
+        retire();
+        closeInput();
+        revision++;
+        recent = [];
+      }
+      if (!canListen()) retire();
+      ensureListening();
+    },
+    interrupt() { stopSpeech(); status(); },
+    welcome(url, { done, failed }) {
+      stopSpeech();
+      phase = 'welcome';
+      retire();
+      const job = { kind: 'welcome', done, failed };
+      playback = job;
+      player.onended = () => finish(job, true);
+      player.onerror = () => finish(job, false);
+      if (player.src !== url) player.src = url;
+      else player.currentTime = 0;
+      job.timer = schedule(() => finish(job, false), 35000);
+      try {
+        Promise.resolve(player.play()).catch(error => {
+          if (playback !== job) return;
+          job.failed = () => failed?.(error);
+          finish(job, false);
+        });
+      } catch (error) {
+        job.failed = () => failed?.(error);
+        finish(job, false);
+      }
+      status();
+    },
+    speak(lines, options = {}) {
+      stopSpeech();
+      phase = options.phase || 'menu';
+      const job = { ...options, kind: phase, lines: typeof lines === 'string' ? [lines] : [...lines] };
+      playback = job;
+      if (!canListen() || run?.mode !== transport()) retire();
+      next(job);
+      ensureListening();
+    },
+    speechEnded() { if (playback && playback.kind !== 'welcome') next(playback); },
+    speechFailed() { if (playback && playback.kind !== 'welcome') finish(playback, false); },
+    isSpeaking(kind) { return playback?.kind === kind; },
+    resume() { ensureListening(); }
+  };
+}

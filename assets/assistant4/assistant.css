@@ -318,3 +318,36 @@ html.dk4-reduced :is(#topics .topic, #articles .article, .dk-entry-link, #dk-mod
 .dk-treatment-diagram figcaption p {
   margin-block: 0.35rem 0;
 }
+
+#dk-modal-reader[data-dk4-voice-reader] :is(.dk-modal-back, .dk-modal-close) {
+  display: none;
+}
+.dk4-reader-actions,
+.dk4-reader-settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  padding: .5rem .75rem;
+  background: #f1f8fb;
+}
+.dk4-reader-actions button,
+.dk4-reader-settings button {
+  min-height: 44px;
+  padding: .4rem .8rem;
+  border: 1px solid #47758a;
+  border-radius: .4rem;
+  color: #17384c;
+  background: #fff;
+}
+.dk4-reader-actions button {
+  min-width: 7rem;
+  font-weight: 700;
+}
+.dk4-reader-settings p {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: .9rem;
+}
+.dk4-reader-settings p:empty {
+  display: none;
+}

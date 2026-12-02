@@ -1,113 +1,51 @@
-import { createRecipeNavigation } from './voice-recipes.js?v=shared-20261126';
+import { createRecipeNavigation } from './voice-recipes.js?v=reconstruction-20261202';
+import { readerAction } from './voice-controller.mjs?v=reconstruction-20261202';
+export { readerAction };
 
 const copy = {
   cs: {
     prefixes: ['krok', 'tema', 'clanek|cislo'],
     numbers: ['jedna|jeden', 'dva|dve', 'tri', 'ctyri', 'pet', 'sest', 'sedm', 'osm', 'devet', 'deset', 'jedenact', 'dvanact', 'trinact', 'ctrnact', 'patnact'],
-    menu: ['Řekněte číslo kroku, například krok jedna.', 'Řekněte číslo nebo název tématu.', 'Řekněte číslo nebo název článku.'],
-    choices: ['Bod jedna: přečíst článek znovu.', 'Bod dva: vysvětlit pojem v Názvosloví.', 'Bod tři: zpět do předchozí nabídky.'],
-    term: 'Který pojem nebo zkratku chcete vysvětlit?',
+    menu: ['Řekněte slovo krok a jeho číslo.', 'Řekněte číslo nebo název tématu.', 'Řekněte číslo nebo název článku.'],
     invalid: 'Tuto volbu jsem nerozpoznal.',
-    unavailable: 'Text se nepodařilo otevřít nebo přečíst.', find: 'Vyhledat pojem'
+    unavailable: 'Text se nepodařilo otevřít nebo přečíst.'
   },
   sk: {
     prefixes: ['krok', 'tema', 'clanok|cislo'],
     numbers: ['jeden|jedna', 'dva|dve', 'tri', 'styri', 'pat', 'sest', 'sedem', 'osem', 'devat', 'desat', 'jedenast', 'dvanast', 'trinast', 'strnast', 'patnast'],
-    menu: ['Povedzte číslo kroku, napríklad krok jeden.', 'Povedzte číslo alebo názov témy.', 'Povedzte číslo alebo názov článku.'],
-    choices: ['Bod jeden: prečítať článok znova.', 'Bod dva: vysvetliť pojem v Názvosloví.', 'Bod tri: späť do predchádzajúcej ponuky.'],
-    term: 'Ktorý pojem alebo skratku chcete vysvetliť?',
+    menu: ['Povedzte slovo krok a jeho číslo.', 'Povedzte číslo alebo názov témy.', 'Povedzte číslo alebo názov článku.'],
     invalid: 'Túto voľbu som nerozpoznal.',
-    unavailable: 'Text sa nepodarilo otvoriť alebo prečítať.', find: 'Vyhľadať pojem'
+    unavailable: 'Text sa nepodarilo otvoriť alebo prečítať.'
   },
   en: {
     prefixes: ['step', 'topic', 'article|number'],
     numbers: ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen'],
-    menu: ['Say the step number, for example step one.', 'Say the topic number or title.', 'Say the article number or title.'],
-    choices: ['Option one: read the article again.', 'Option two: explain a glossary term.', 'Option three: return to the previous menu.'],
-    term: 'Which word or abbreviation would you like me to explain?',
+    menu: ['Say step followed by its number.', 'Say the topic number or title.', 'Say the article number or title.'],
     invalid: 'I did not recognize that choice.',
-    unavailable: 'The text could not be opened or read.', find: 'Look up term'
+    unavailable: 'The text could not be opened or read.'
   },
   hu: {
     prefixes: ['lepes', 'tema', 'cikk|szam'],
     numbers: ['egy|elso|egyes', 'ket|ketto|masodik|kettes', 'harom|harmadik|harmas', 'negy|negyedik|negyes', 'ot|otodik|otos', 'hat|hatodik|hatos', 'het|hetedik|hetes', 'nyolc|nyolcadik|nyolcas', 'kilenc', 'tiz', 'tizenegy', 'tizenketto', 'tizenharom', 'tizennegy', 'tizenot'],
-    menu: ['Mondja a lépés számát, például: első lépés.', 'Mondja a téma számát vagy címét.', 'Mondja a cikk számát vagy címét.'],
-    choices: ['Első pont: a cikk újraolvasása.', 'Második pont: kifejezés magyarázata a szójegyzékből.', 'Harmadik pont: vissza az előző menübe.'],
-    term: 'Melyik kifejezést vagy rövidítést szeretné megérteni?',
+    menu: ['Mondja a lépés sorszámát.', 'Mondja a téma számát vagy címét.', 'Mondja a cikk számát vagy címét.'],
     invalid: 'Nem ismertem fel a választást.',
-    unavailable: 'A szöveget nem sikerült megnyitni vagy felolvasni.', find: 'Kifejezés keresése'
+    unavailable: 'A szöveget nem sikerült megnyitni vagy felolvasni.'
   }
 };
 
-const articleControls = {
-  cs: ['Zastavit', 'Pozastavit', 'Pokračovat', 'Zopakovat', 'Vrátit se',
-    /^(stop|zastav|zastavit)$/, /^(pauza|pozastav|pozastavit)$/, /^(pokracuj|pokracovat)$/, /^(zopakuj|zopakovat|opakuj|opakovat)$/, /^(zpet|navrat|vrat se|vratit se)$/],
-  sk: ['Zastaviť', 'Pozastaviť', 'Pokračovať', 'Zopakovať', 'Vrátiť sa',
-    /^(stop|zastav|zastavit)$/, /^(pauza|pozastav|pozastavit)$/, /^(pokracuj|pokracovat)$/, /^(zopakuj|zopakovat|opakuj|opakovat)$/, /^(spat|navrat|vrat sa|vratit sa)$/],
-  en: ['Stop', 'Pause', 'Continue', 'Repeat', 'Go back',
-    /^stop$/, /^pause$/, /^(continue|resume)$/, /^repeat$/, /^(back|go back|return)$/],
-  hu: ['Leállítás', 'Szünet', 'Folytatás', 'Ismétlés', 'Vissza',
-    /^(allj|leallitas)$/, /^szunet$/, /^folytatas$/, /^(ismeteld|ismetles)$/, /^vissza$/]
+const readerCopy = {
+  cs: ['Opakovat', 'Návrat', 'Čtení je dokončeno. Řekněte Opakovat nebo Návrat.'],
+  sk: ['Opakovať', 'Návrat', 'Čítanie je dokončené. Povedzte Opakovať alebo Návrat.'],
+  en: ['Repeat', 'Go back', 'Reading is complete. Say Repeat or Go back.'],
+  hu: ['Ismétlés', 'Vissza', 'A felolvasás befejeződött. Mondja: Ismétlés vagy Vissza.']
 };
-const readingStatus = {
-  cs: ['Čtení je zastavené.', 'Čtení je pozastavené.'],
-  sk: ['Čítanie je zastavené.', 'Čítanie je pozastavené.'],
-  en: ['Reading has stopped.', 'Reading is paused.'],
-  hu: ['A felolvasás leállt.', 'A felolvasás szünetel.']
-};
+const readerEnding = lang => readerCopy[lang][2];
 
-const articlePauseHint = {
-  cs: 'Pokud mikrofon během čtení neposlouchá, použijte tlačítka nebo řekněte povel v pauze.',
-  sk: 'Ak mikrofón počas čítania nepočúva, použite tlačidlá alebo povedzte príkaz v prestávke.',
-  en: 'If the microphone is unavailable during reading, use the buttons or speak during a pause.',
-  hu: 'Ha a mikrofon felolvasás közben nem figyel, használja a gombokat, vagy mondja a parancsot a szünetben.'
-};
-
-const closing = {
-  cs: {
-    lines: [
-      'Čtení bylo dokončeno. Máte tři možnosti.',
-      'Bod jedna – zopakovat článek.',
-      'Bod dva – vysvětlit odborné výrazy a zkratky v Názvosloví.',
-      'Bod tři – zpět do předchozí nabídky.'
-    ],
-    commands: [/^(precist|precist jeste jednou|znovu)$/, /^(vyhledat pojmy|vysvetlit pojmy)$/, /^navrat$/],
-    missing: 'Tento pojem jsem nenašel v dočteném textu a současně v Názvosloví.',
-    backFromTerms: 'K původnímu textu se vrátíte příkazem návrat.'
-  },
-  sk: {
-    lines: [
-      'Čítanie bolo dokončené. Máte tri možnosti.',
-      'Bod jeden – zopakovať článok.',
-      'Bod dva – vysvetliť odborné výrazy a skratky v Názvosloví.',
-      'Bod tri – späť do predchádzajúcej ponuky.'
-    ],
-    commands: [/^(precitat|precitat este raz|znova)$/, /^(vyhladat pojmy|vysvetlit pojmy)$/, /^navrat$/],
-    missing: 'Tento pojem som nenašiel v dočítanom texte a zároveň v Názvosloví.',
-    backFromTerms: 'K pôvodnému textu sa vrátite príkazom návrat.'
-  },
-  en: {
-    lines: [
-      'Reading is complete. You have three options.',
-      'Option one – read the article again.',
-      'Option two – explain terms and abbreviations in the glossary.',
-      'Option three – return to the previous menu.'
-    ],
-    commands: [/^(read again|read|reread)$/, /^(look up terms|explain terms)$/, /^go back$/],
-    missing: 'I could not find that term in both the text you just heard and the glossary.',
-    backFromTerms: 'Say go back to return to the original text.'
-  },
-  hu: {
-    lines: [
-      'A felolvasás befejeződött. Három lehetőség közül választhat.',
-      'Első pont – a cikk újraolvasása.',
-      'Második pont – kifejezések és rövidítések magyarázata a szójegyzékben.',
-      'Harmadik pont – vissza az előző menübe.'
-    ],
-    commands: [/^(olvasd ujra|ujraolvasas)$/, /^(keress kifejezeseket|magyarazd el a kifejezeseket)$/, /^vissza$/],
-    missing: 'A kifejezés a felolvasott szövegben és a szójegyzékben együtt nem található.',
-    backFromTerms: 'Az eredeti szöveghez mondja: vissza.'
-  }
+const closingCommands = {
+  cs: [/^(precist|precist jeste jednou|znovu)$/, /^(vyhledat pojmy|vysvetlit pojmy)$/, /^navrat$/],
+  sk: [/^(precitat|precitat este raz|znova)$/, /^(vyhladat pojmy|vysvetlit pojmy)$/, /^navrat$/],
+  en: [/^(read again|read|reread)$/, /^(look up terms|explain terms)$/, /^go back$/],
+  hu: [/^(olvasd ujra|ujraolvasas)$/, /^(keress kifejezeseket|magyarazd el a kifejezeseket)$/, /^vissza$/]
 };
 
 const closingNumbers = {
@@ -119,7 +57,7 @@ const closingNumbers = {
 
 export function closingChoice(command, lang) {
   const numbered = closingNumbers[lang].findIndex(pattern => pattern.test(command));
-  return numbered >= 0 ? numbered : closing[lang].commands.findIndex(pattern => pattern.test(command));
+  return numbered >= 0 ? numbered : closingCommands[lang].findIndex(pattern => pattern.test(command));
 }
 
 const select = (selector, root = document) => Array.from(root.querySelectorAll(selector));
@@ -180,51 +118,74 @@ function readingLines(body) {
   });
 }
 
-export function createArticleNavigation({ language, speak, resume, microphone, microphoneStatus, mainPrompt, returnToMain, listenBetweenParts, interruptReading }) {
+export function createArticleNavigation({ language, speak, resume, microphone, microphoneStatus, voice, mainPrompt, returnToMain, interruptReading }) {
   let menu;
   let article;
-  let reading;
-  let glossary = false;
   let finished;
-  let controls;
-  let termForm;
   let load;
 
+  function attachReader(dialog, repeat, back) {
+    const lang = language();
+    const actions = document.createElement('div');
+    actions.className = 'dk4-reader-actions';
+    const settings = document.createElement('div');
+    settings.className = 'dk4-reader-settings';
+    function add(parent, label, handler, key) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      if (key) button.dataset.readerAction = key;
+      button.addEventListener('click', handler);
+      parent.append(button);
+      return button;
+    }
+    const start = add(actions, readerCopy[lang][0], repeat, 'repeat');
+    add(actions, readerCopy[lang][1], back, 'back');
+    const micControl = add(settings, microphone.textContent, () => microphone.click(), 'microphone');
+    const voiceControl = add(settings, voice.textContent, () => voice.click(), 'voice');
+    const status = document.createElement('p');
+    status.id = 'dk4-reader-microphone-status';
+    status.setAttribute('role', 'status');
+    status.setAttribute('aria-atomic', 'true');
+    micControl.setAttribute('aria-describedby', status.id);
+    settings.append(status);
+    const sync = () => {
+      for (const [target, origin] of [[micControl, microphone], [voiceControl, voice], [status, microphoneStatus]]) {
+        if (target.textContent !== origin.textContent) target.textContent = origin.textContent;
+      }
+    };
+    sync();
+    const observer = new MutationObserver(sync);
+    for (const node of [microphone, voice, microphoneStatus]) observer.observe(node, { childList: true });
+    dialog.dataset.dk4VoiceReader = '';
+    dialog.querySelector('.dk-modal-header').after(actions, settings);
+    start.focus({ preventScroll: true });
+    return () => {
+      observer.disconnect();
+      actions.remove();
+      settings.remove();
+      delete dialog.dataset.dk4VoiceReader;
+    };
+  }
+
   const recipes = createRecipeNavigation({
-    language, speak, silence: interruptReading, listen: listenBetweenParts,
+    language, speak, silence: interruptReading, attachReader, readerAction, readerEnding,
     smallNumber: (command, lang) => numberFor(command, 2, lang),
     matchTitle: (command, entries, lang) => titleMatch(command, entries, 2, lang)
   });
 
   const words = () => copy[language()];
-  const ending = () => closing[language()];
   const reader = () => document.getElementById('dk-modal-reader');
   const closeArticle = () => {
-    reading = undefined;
     article = undefined;
-    glossary = false;
     finished = undefined;
     load?.abort();
     load = undefined;
-    controls?.remove();
-    controls = undefined;
-    termForm = undefined;
     window.DKModalReader.close();
   };
 
-  function offerChoices(context) {
-    finished = context;
-    glossary = false;
-    if (termForm) termForm.hidden = true;
-    if (controls) controls.hidden = false;
-    speak(ending().lines, { failed: resume });
-  }
-
   function readContent(context, prefix = []) {
     finished = undefined;
-    glossary = false;
-    if (termForm) termForm.hidden = true;
-    if (controls) controls.hidden = true;
     speak([...prefix, ...context.lines], {
       locale: context.locale,
       done: () => {
@@ -238,7 +199,6 @@ export function createArticleNavigation({ language, speak, resume, microphone, m
   function announceMain() {
     menu = undefined;
     finished = undefined;
-    glossary = false;
     speak(mainPrompt());
   }
 
@@ -320,139 +280,42 @@ export function createArticleNavigation({ language, speak, resume, microphone, m
   function goBack() {
     interruptReading();
     closeArticle();
-    announceMenu();
+    restoreMenu();
   }
 
   function suspendReading() {
-    if (reading?.active) {
-      reading.active = false;
-      interruptReading();
-    }
+    interruptReading();
+    finished = article;
     recipes.pause();
   }
 
-  function runArticle(context, index = 0, offset = 0) {
-    interruptReading();
-    const attempt = { context, index, offset, active: true };
-    reading = attempt;
+  function readArticle() {
+    if (!article) return;
     finished = undefined;
-    glossary = false;
-    termForm.hidden = true;
-    controls.hidden = true;
-    const next = () => {
-      if (reading !== attempt || !attempt.active) return;
-      if (attempt.index >= context.lines.length) {
-        reading = undefined;
-        offerChoices(context);
-        return;
-      }
-      const from = attempt.offset;
-      speak(context.lines[attempt.index].slice(from), {
-        locale: context.locale,
-        article: true,
-        onBoundary: index => { attempt.offset = from + index; },
-        done: () => {
-          if (reading !== attempt || !attempt.active) return;
-          attempt.index++;
-          attempt.offset = 0;
-          if (attempt.index < context.lines.length) listenBetweenParts(next);
-          else next();
-        },
-        failed: () => {
-          if (reading !== attempt) return;
-          attempt.active = false;
-          finished = context;
-          controls.hidden = false;
-          // Preserve all three choices if the browser's reading voice fails.
-          speak([words().unavailable, ...ending().lines.slice(1)], { failed: resume });
-        }
+    const context = article;
+    const end = (failed = false) => {
+      if (article !== context) return;
+      finished = context;
+      speak(failed ? [words().unavailable, readerEnding(language())] : readerEnding(language()), {
+        phase: 'article-end', failed: resume
       });
     };
-    next();
-  }
-
-  function readArticle() {
-    runArticle({ ...article, kind: 'article', back: goBack });
-  }
-
-  function controlReading(action) {
-    if (action === 4) goBack();
-    else if (action === 3) readArticle();
-    else if (action === 2 && reading && !reading.active) {
-      runArticle(reading.context, reading.index, reading.offset);
-    } else if (action < 2 && reading) {
-      suspendReading();
-      if (action === 0) {
-        reading.index = 0;
-        reading.offset = 0;
-      }
-      speak(readingStatus[language()][action]);
-    }
+    speak(context.lines, { locale: context.locale, article: true, done: () => end(), failed: () => end(true) });
   }
 
   function handleReading(command) {
-    if (!reading) return false;
-    const action = articleControls[language()].slice(5).findIndex(pattern => pattern.test(command));
-    if (action === -1 || (action === 2 && reading.active)) return false;
-    controlReading(action);
-    return true;
-  }
-
-  function glossaryNames(entry) {
-    const title = text(entry.querySelector('h2'));
-    return [entry.id.slice(6), title, ...title.split(/[:–—()]| - /)]
-      .map(normalizeVoice).filter(Boolean);
-  }
-
-  function lookup(value) {
-    if (!finished) return;
-    const key = normalizeVoice(value);
-    const compact = key
-      .replace(/^(ce ge em|cee gee em)$/, 'cgm')
-      .replace(/^ha be a (jedna|jeden|egy|1) ce$/, 'hba1c')
-      .replace(/ /g, '');
-    const source = ' ' + normalizeVoice(finished.lines.join(' ')) + ' ';
-    const entry = select('#glossary-view article[id^="pojem-"]').find(candidate => {
-      const names = glossaryNames(candidate);
-      return names.some(name => key === name || compact === name) &&
-        names.some(name => source.includes(' ' + name + ' '));
-    });
-    const explanation = text(entry?.querySelector('p'));
-    if (!explanation) {
-      glossary = true;
-      speak([ending().missing, words().term, ending().backFromTerms]);
-      return;
+    const action = readerAction(command, language());
+    if (!action) return false;
+    if (recipes.active()) return recipes.handle(command, -1);
+    if (!article) {
+      if (action === 'back' && load) {
+        goBack();
+        return true;
+      }
+      return false;
     }
-    glossary = true;
-    if (termForm) termForm.hidden = true;
-    speak([text(entry.querySelector('h2')), explanation, ending().backFromTerms]);
-  }
-
-  function askTerm() {
-    if (!finished && reading) {
-      const context = reading.context;
-      suspendReading();
-      finished = context;
-    }
-    if (!finished) return;
-    glossary = true;
-    if (termForm) termForm.hidden = false;
-    speak([words().term, ending().backFromTerms]);
-  }
-
-  function handleEnding(command, destination) {
-    if (!finished) return false;
-    const choice = destination === 3 ? 1 : closingChoice(command, language());
-    if (choice === 0) {
-      if (finished.kind === 'article') readArticle();
-      else readContent(finished);
-    }
-    else if (choice === 1) askTerm();
-    else if (choice === 2) {
-      if (glossary) offerChoices(finished);
-      else finished.back();
-    } else if (glossary) lookup(command);
-    else return false;
+    if (action === 'repeat') readArticle();
+    else goBack();
     return true;
   }
 
@@ -471,7 +334,7 @@ export function createArticleNavigation({ language, speak, resume, microphone, m
       if (dialog.open) return;
       interruptReading();
       closeArticle();
-      resume();
+      restoreMenu();
     }, { signal: controller.signal });
 
     const prepare = () => {
@@ -481,84 +344,21 @@ export function createArticleNavigation({ language, speak, resume, microphone, m
       const lines = readingLines(body);
       if (!lines.length) return false;
       article = { lines, locale: body.lang.split('-')[0] || language() };
-      controls = document.createElement('div');
-      controls.className = 'dk4-article-choices';
-      [readArticle, askTerm, goBack].forEach((action, index) => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.textContent = words().choices[index];
-        button.addEventListener('click', action);
-        controls.append(button);
-      });
-      termForm = document.createElement('form');
-      termForm.hidden = true;
-      const term = document.createElement('input');
-      term.type = 'search';
-      term.required = true;
-      term.setAttribute('aria-label', words().term);
-      const submit = document.createElement('button');
-      submit.type = 'submit';
-      submit.textContent = words().find;
-      termForm.append(term, submit);
-      termForm.addEventListener('submit', event => {
-        event.preventDefault();
-        lookup(term.value);
-      });
-      controls.append(termForm);
-      const playback = document.createElement('div');
-      playback.className = 'dk4-article-choices';
-      const hint = document.createElement('p');
-      hint.textContent = articlePauseHint[language()];
-      playback.append(hint);
-      articleControls[language()].slice(0, 5).forEach((label, index) => {
-        const action = document.createElement('button');
-        action.type = 'button';
-        action.textContent = label;
-        action.addEventListener('click', () => controlReading(index));
-        playback.append(action);
-      });
-      const mic = document.createElement('button');
-      mic.type = 'button';
-      const status = document.createElement('p');
-      status.id = 'dk4-reader-microphone-status';
-      status.setAttribute('role', 'status');
-      status.setAttribute('aria-atomic', 'true');
-      mic.setAttribute('aria-describedby', status.id);
-      playback.prepend(status);
-      const syncMicrophone = () => {
-        if (mic.textContent !== microphone.textContent) mic.textContent = microphone.textContent;
-        if (status.textContent !== microphoneStatus.textContent) status.textContent = microphoneStatus.textContent;
-      };
-      syncMicrophone();
-      mic.addEventListener('click', () => microphone.click());
-      const micObserver = new MutationObserver(syncMicrophone);
-      micObserver.observe(microphone, { childList: true });
-      micObserver.observe(microphoneStatus, { childList: true });
+      const cleanup = attachReader(dialog, readArticle, goBack);
       const readerObserver = new MutationObserver(() => {
         if (content.firstElementChild === body || !dialog.open) return;
         interruptReading();
         controller.abort();
         load = undefined;
-        reading = undefined;
         article = undefined;
-        glossary = false;
         finished = undefined;
-        controls.remove();
-        mic.remove();
-        controls = undefined;
-        termForm = undefined;
         resume();
       });
       readerObserver.observe(content, { childList: true });
       controller.signal.addEventListener('abort', () => {
         readerObserver.disconnect();
-        micObserver.disconnect();
-        playback.remove();
-        mic.remove();
+        cleanup();
       });
-      dialog.querySelector('.dk-modal-x').before(mic);
-      content.before(playback);
-      content.after(controls);
       readArticle();
       return true;
     };
@@ -580,23 +380,20 @@ export function createArticleNavigation({ language, speak, resume, microphone, m
     observer.observe(content, { childList: true });
   }
 
-  function handle(command, destination) {
+  function handle(command, destination, speaking) {
     if (recipes.active()) {
       const recipeChoice = closingChoice(command, language());
-      return recipes.handle(command, recipeChoice >= 0 ? recipeChoice : destination)
+      return recipes.handle(command, recipeChoice >= 0 ? recipeChoice : destination, speaking)
         ? 'hlasová navigace receptů' : false;
     }
     if (handleReading(command)) return 'ovládání čtení článku';
-    if (reading?.active) return false;
-    if (handleEnding(command, destination)) return 'závěrečná hlasová nabídka';
     if (finished?.kind === 'overview') {
       if (destination === 2) finished.back();
-      else speak(words().invalid);
+      else if (!speaking) speak(words().invalid);
       return 'povel přehledu';
     }
     if (article || (load && reader()?.open)) {
       if (destination === 2) goBack();
-      else if (finished?.kind === 'article') speak([words().invalid, ...ending().lines]);
       else resume();
       return 'povel článku';
     }
@@ -609,7 +406,7 @@ export function createArticleNavigation({ language, speak, resume, microphone, m
       const item = menu.items[numberFor(command, menu.kind, lang) - 1] ||
         (menu.kind === 0 ? undefined : titleMatch(command, menu.items, menu.kind, lang));
       if (item) selectItem(item);
-      else announceMenu([words().invalid]);
+      else if (!speaking) announceMenu([words().invalid]);
       return 'výběr z nabídky';
     }
     return false;
@@ -619,8 +416,7 @@ export function createArticleNavigation({ language, speak, resume, microphone, m
     start, handle, handleReading, announceMain, announceOverview, restoreMenu, suspendReading,
     state() {
       if (recipes.active()) return 'recepty';
-      if (glossary) return 'názvosloví';
-      if (finished?.kind === 'article') return 'závěrečná nabídka';
+      if (finished && article) return 'závěrečná nabídka';
       if (article) return 'článek';
       if (finished?.kind === 'overview') return 'přehled';
       if (load && reader()?.open) return 'načítání článku';
@@ -631,7 +427,6 @@ export function createArticleNavigation({ language, speak, resume, microphone, m
       if (load) closeArticle();
       menu = undefined;
       finished = undefined;
-      glossary = false;
     }
   };
 }
