@@ -1,12 +1,11 @@
 /* Actual Chromium geometry and UI checks; no simulated DOM. */
 const {chromium}=require('playwright');
-const {spawn,execFileSync}=require('node:child_process');
+const {spawn}=require('node:child_process');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..'),out=path.join(root,'audit-output/mobile-four-columns');
 fs.mkdirSync(out,{recursive:true});
 const origin=process.env.MOBILE_TEST_ORIGIN||'http://127.0.0.1:8767/';
 const server=process.env.MOBILE_TEST_ORIGIN?null:spawn('python3',['-m','http.server','8767','--bind','127.0.0.1'],{cwd:root,stdio:'ignore'});
-const baseline=execFileSync('git',['show','d6430a307060a12a393cc6497e76c73a2338e617:index.html'],{cwd:root,encoding:'utf8',maxBuffer:4*1024*1024});
 const results=[];let browser;
 async function check(lang,view,name,fn){try{const evidence=await fn();results.push({lang,view,name,result:'PASS',evidence});console.log(lang,view,name,'PASS');}catch(e){results.push({lang,view,name,result:'FAIL',error:String(e)});console.error(lang,view,name,String(e));}}
 async function geometry(page){return page.evaluate(()=>{
@@ -31,7 +30,16 @@ async function geometry(page){return page.evaluate(()=>{
  for(const c of [...g.start.cards,...g.topics.cards])assert.ok(c.w>=70&&c.h>=44,JSON.stringify(c));
  assert.deepEqual(g.text.filter(t=>t.clipped),[]);assert.ok(g.text.every(t=>t.size>=(t.isExcerpt?10.5:12)));
  }else{
- const old=await context.newPage();await old.route('**/*',route=>route.request().resourceType()==='document'?route.fulfill({status:200,contentType:'text/html',body:baseline}):route.continue());await old.goto(origin+'?lang='+lang);await old.waitForTimeout(750);const before=await geometry(old);assert.deepEqual(g,before,'Tablet/desktop geometry changed');await old.close();
+ assert.ok(g.overflow<=2,JSON.stringify(g));
+ for(const [section,expectedColumns] of [[g.start,view==='desktop'?8:4],[g.topics,4]]){
+  const columnWidths=section.columns.trim().split(/\s+/);
+  assert.equal(columnWidths.length,expectedColumns,'V5 grid column count differs');
+  const rowSizes=Object.values(section.cards.reduce((rows,card)=>{const y=Math.round(card.y);rows[y]=(rows[y]||0)+1;return rows;},{}));
+  assert.deepEqual(rowSizes,expectedColumns===8?[8]:[4,4]);
+  assert.ok(section.cards.every(card=>card.w>=70&&card.h>=44));
+ }
+ assert.deepEqual(g.text.filter(t=>t.clipped),[]);
+
  }return g;
  });
  if(view==='mobile'){

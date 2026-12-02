@@ -159,7 +159,7 @@ window.DK_CONTENT_UPDATE.articles.push(...[
     "sources": [
       [
         "ADA 2026 – Obesity and weight management",
-        "https://doi.org/10.2337/dc26-s008"
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC12690172/"
       ],
       [
         "EMA – Wegovy",
@@ -463,7 +463,7 @@ window.DK_CONTENT_UPDATE.articles.push(...[
     "sources": [
       [
         "ADA 2026 – Obesity and weight management",
-        "https://doi.org/10.2337/dc26-s008"
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC12690172/"
       ]
     ],
     "locales": {
@@ -1047,7 +1047,7 @@ window.DK_CONTENT_UPDATE.articles.push(...[
     "sources": [
       [
         "ADA 2026 – Diabetes technology",
-        "https://doi.org/10.2337/dc26-s007"
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC12690173/"
       ],
       [
         "NIDDK – Insulin, medicines and other diabetes treatments",
@@ -1553,7 +1553,7 @@ window.DK_CONTENT_UPDATE.articles.push(...[
     "sources": [
       [
         "ADA 2026 – Diabetes technology",
-        "https://doi.org/10.2337/dc26-s007"
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC12690173/"
       ]
     ],
     "locales": {
@@ -1623,7 +1623,7 @@ window.DK_CONTENT_UPDATE.articles.push(...[
     "sources": [
       [
         "ADA 2026 – Diabetes technology",
-        "https://doi.org/10.2337/dc26-s007"
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC12690173/"
       ],
       [
         "ADA 2026 – Pharmacologic approaches to glycemic treatment",

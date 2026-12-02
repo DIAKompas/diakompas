@@ -356,7 +356,7 @@ async function liveChecks(page, context, lang, view, label) {
     await openPage(page, '?lang=' + lang + '#clanky');
     for (const [id, term] of [['cgm', 'cgm'], ['hba1c-vysledky', 'hba1c']]) {
       const card = page.locator('#articles-view [data-open-article="' + id + '"]');
-      await card.scrollIntoViewIfNeeded();
+      await card.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
       const before = await state(page);
       await card.click();
       const reader = page.locator(modal + ' .dk-modal-content');
