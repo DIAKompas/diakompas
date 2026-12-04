@@ -1,6 +1,6 @@
-import { createSpeech } from './speech.js?v=voice-v4-20261129';
-import { createVoiceController } from './voice-controller.mjs?v=natural-20261202';
-import { closingChoice, createArticleNavigation, normalizeVoice, readerAction } from './voice-articles.js?v=natural-20261202';
+import { createSpeech } from './speech.js?v=p0-20261204';
+import { createVoiceController } from './voice-controller.mjs?v=p0-20261204';
+import { closingChoice, createArticleNavigation, normalizeVoice, readerAction } from './voice-articles.js?v=p0-20261204';
 
 const translations = {
   cs: {
@@ -69,13 +69,13 @@ const locales = { cs: 'cs-CZ', sk: 'sk-SK', en: 'en-GB', hu: 'hu-HU' };
 const welcomeNavigation = {
   cs: {
     labels: ['Začínám s diabetem', 'Témata'],
-    options: [/^(jedna|jeden|1|zacinam s diabetem)$/, /^(dva|dve|2|temata)$/],
+    options: [/^(jedna|jeden|1|zacinam s diabetem)$/, /^(dva|d ve|d va|dve|2|temata)$/],
     back: /^(navrat|vrat se|vratit se|(?:vratit se |vrat se |vratte se )?zpet(?: do (?:predchoziho )?menu)?)$/,
     glossary: /^nazvoslovi$/
   },
   sk: {
     labels: ['Začínam s diabetom', 'Témy'],
-    options: [/^(jeden|jedna|1|zacinam s diabetom)$/, /^(dva|dve|2|temy)$/],
+    options: [/^(jeden|jedna|1|zacinam s diabetom)$/, /^(dva|d ve|d va|dve|2|temy)$/],
     back: /^(navrat|vrat sa|vratit sa|(?:vrat sa |vratit sa )?spat(?: do (?:predchadzajuceho )?menu)?)$/,
     glossary: /^nazvoslovie$/
   },
@@ -96,7 +96,7 @@ const welcomeNavigation = {
 export function navigationDestination(command, lang, isMainMenu) {
   const menu = welcomeNavigation[lang];
   if (isMainMenu) {
-    const option = menu.options.findIndex(pattern => pattern.test(command.replace(numberedPrefixes[lang], '')));
+    const option = menu.options.findIndex(pattern => pattern.test(command.replace(/^(?:prosim|please|kerem) /, '').replace(numberedPrefixes[lang], '').replace(/ (?:prosim|please|kerem)$/, '')));
     if (option !== -1) return option;
   }
   if (menu.back.test(command)) return 2;
@@ -104,7 +104,7 @@ export function navigationDestination(command, lang, isMainMenu) {
   return -1;
 }
 
-const numberedPrefixes = { cs: /^(cislo|moznost) /, sk: /^(cislo|moznost) /,
+const numberedPrefixes = { cs: /^(cislo|moznost|volba|bod) /, sk: /^(cislo|moznost|volba|bod) /,
   en: /^(number|choice) /, hu: /^(szam|valasztas) / };
 const navigationCommandPrefixes = {
   cs: /^(?:prosim )?(bod|krok|tema|temata|clanek|cislo)(?: |$)/,
@@ -123,8 +123,8 @@ export function pickWelcomeOption(result, lang, isMainMenu) {
   // Short uncertain transcripts can include a valid alternative. Never replace a spoken question,
   // a labeled article choice or a context-specific phrase with a lower-ranked main-menu command.
   const uncertain = {
-    cs: /^(jed|dv|jden)[a-z]{0,4}$/,
-    sk: /^(jed|dv|jden)[a-z]{0,4}$/,
+    cs: /^(?:jed|jden|dv|d va|d ve|do va|do ve|va|ve)[a-z]{0,4}$/,
+    sk: /^(?:jed|jden|dv|d va|d ve|do va|do ve|va|ve)[a-z]{0,4}$/,
     en: /^(won|wan|too|to|tu)$/,
     hu: /^(eg|egy|ket|keto)[a-z]{0,3}$/
   };
@@ -136,6 +136,17 @@ export function pickWelcomeOption(result, lang, isMainMenu) {
     }
   }
   return { question: primary, destination: -1 };
+}
+
+export function pickReaderCommand(result, lang) {
+  const commands = Array.from(result, entry => normalizeVoice(entry.transcript.trim()));
+  const first = commands[0];
+  if (!first) return null;
+  if (readerAction(first, lang)) return first;
+  if (first.split(' ').length > 2) return null;
+  const valid = commands.slice(1).filter(command => readerAction(command, lang));
+  const actions = new Set(valid.map(command => readerAction(command, lang)));
+  return actions.size === 1 ? valid[0] : null;
 }
 
 const voiceKey = 'dk4-voice-enabled';
@@ -317,20 +328,24 @@ export function mountCommunication(anchor, search, navigateWelcome) {
   function recognize(result, { phase, speaking, queueActive }) {
     const lang = language();
     if (phase === 'article' || phase === 'article-end') {
-      const command = normalizeVoice(result[0].transcript);
-      if (readerAction(command, lang)) articles.handleReading(command);
-      return;
+      const command = pickReaderCommand(result, lang);
+      return command ? articles.handleReading(command) : false;
     }
     const main = articles.state() === 'hlavní nabídka';
     const { question, destination } = pickWelcomeOption(result, lang, main);
     const command = normalizeVoice(question);
-    if (articles.handle(command, destination, queueActive)) return;
-    if (destination !== -1) selectDestination(destination);
+    if (articles.handle(command, destination, queueActive)) return true;
+    if (destination !== -1) {
+      selectDestination(destination);
+      return true;
+    }
     else if (!speaking && closingChoice(command, lang) < 0 && !navigationCommandPrefixes[lang].test(command)) {
       controller.interrupt();
       controller.setPhase('answer');
       submitQuestion(question);
+      return true;
     }
+    return false;
   }
 
   function speak(lines, { locale = language(), done, failed, article, phase, onBoundary, reminders } = {}) {

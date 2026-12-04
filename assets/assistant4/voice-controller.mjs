@@ -15,8 +15,8 @@ const spokenNumbers = {
 };
 
 const readerPhrases = {
-  cs: [['opakovat', 'zopakovat', 'opakuj', 'zopakuj', 'o pakovat'], ['navrat', 'na vrat', 'zpet', 'vrat se', 'vratit se']],
-  sk: [['opakovat', 'zopakovat', 'opakuj', 'zopakuj', 'o pakovat'], ['navrat', 'na vrat', 'spat', 'vrat sa', 'vratit sa']],
+  cs: [['opakovat', 'zopakovat', 'opakuj', 'zopakuj', 'o pakovat', 'opakovat prosim', 'prosim opakovat'], ['navrat', 'na vrat', 'zpet', 'vrat se', 'vratit se', 'navrat prosim', 'prosim navrat']],
+  sk: [['opakovat', 'zopakovat', 'opakuj', 'zopakuj', 'o pakovat', 'opakovat prosim', 'prosim opakovat'], ['navrat', 'na vrat', 'spat', 'vrat sa', 'vratit sa', 'navrat prosim', 'prosim navrat']],
   en: [['repeat', 'read again'], ['go back', 'back', 'return']],
   hu: [['ismetles', 'ismeteld', 'olvasd ujra'], ['vissza']]
 };
@@ -64,6 +64,7 @@ export function createVoiceController({
   let echoUnavailable = false;
   let delay;
   let speechPending = false;
+  let cleanSpeechOnset = false;
   let finalResultTimer;
 
   function activeInput() {
@@ -104,6 +105,7 @@ export function createVoiceController({
   function endUserSpeech() {
     unschedule(finalResultTimer);
     speechPending = false;
+    cleanSpeechOnset = false;
     syncDelay();
   }
 
@@ -248,6 +250,7 @@ export function createVoiceController({
       if (run !== current || current.retiring || current.ended) return;
       unschedule(finalResultTimer);
       speechPending = true;
+      cleanSpeechOnset = !line;
       syncDelay();
     };
     recognition.onspeechend = () => {
@@ -257,13 +260,15 @@ export function createVoiceController({
     };
     recognition.onresult = event => {
       if (run !== current || current.retiring) return;
+      let completed = false;
       for (let index = event.resultIndex ?? 0; index < event.results.length; index++) {
         const result = event.results[index];
         if (result.isFinal === false || !result[0]?.transcript?.trim()) continue;
+        completed = true;
         const spoken = normalize(result[0].transcript);
         const time = now();
         recent = recent.filter(item => item.until > time);
-        const recentSpeech = [line, ...recent.map(item => item.line)];
+        const recentSpeech = cleanSpeechOnset ? [line] : [line, ...recent.map(item => item.line)];
         const isEcho = text => recentSpeech.some(line => containsSpokenCommand(line, normalize(text), locale().key));
         if (isEcho(spoken)) {
           endUserSpeech();
@@ -271,10 +276,15 @@ export function createVoiceController({
         }
         const alternatives = Array.from(result).filter(item => item.transcript?.trim() && !isEcho(item.transcript));
         retries = 0;
-        onResult(alternatives, { phase, speaking: Boolean(line), queueActive: Boolean(playback) });
-        endUserSpeech();
-        break;
+        const before = playback;
+        const beforePhase = phase;
+        const handled = onResult(alternatives, { phase, speaking: Boolean(line), queueActive: Boolean(playback) });
+        if (handled || playback !== before || phase !== beforePhase) {
+          endUserSpeech();
+          return;
+        }
       }
+      if (completed) endUserSpeech();
     };
     recognition.onerror = event => {
       if (run !== current || current.retiring) return;
@@ -334,10 +344,11 @@ export function createVoiceController({
     playback = undefined;
     unschedule(previous.timer);
     rememberLine();
-    if (previous.kind === 'welcome') {
+    if (previous.kind === 'welcome' || previous.clip) {
       player.onended = player.onerror = null;
       player.pause();
-    } else speech.stop();
+    }
+    if (previous.kind !== 'welcome') speech.stop();
   }
 
   function finish(job, success) {
@@ -370,8 +381,33 @@ export function createVoiceController({
     const text = typeof item === 'string' ? item : item.text;
     job.pauseAfter = typeof item === 'string' ? 0 : item.pauseAfter;
     line = normalize(text);
+    if (item.audio) {
+      playClip(job, item);
+      return;
+    }
     job.timer = schedule(() => finish(job, false), 60000);
     speech.read(text, job.locale, job.voiceId, job.onBoundary);
+  }
+
+  function playClip(job, item) {
+    const clip = {};
+    job.clip = clip;
+    function settle(success) {
+      if (playback !== job || job.clip !== clip) return;
+      job.clip = undefined;
+      unschedule(job.timer);
+      player.onended = player.onerror = null;
+      if (!success) player.pause();
+      if (!success) job.lines.unshift(item.text);
+      next(job);
+    }
+    player.onended = () => settle(true);
+    player.onerror = () => settle(false);
+    if (player.src !== item.audio) player.src = item.audio;
+    else player.currentTime = 0;
+    job.timer = schedule(() => settle(false), 20000);
+    try { Promise.resolve(player.play()).catch(() => settle(false)); }
+    catch { settle(false); }
   }
 
   return {
@@ -439,7 +475,7 @@ export function createVoiceController({
     },
     speechEnded() {
       const job = playback;
-      if (!job || job.kind === 'welcome' || delay) return;
+      if (!job || job.kind === 'welcome' || job.clip || delay) return;
       unschedule(job.timer);
       rememberLine();
       if (job.pauseAfter && job.lines.length) {

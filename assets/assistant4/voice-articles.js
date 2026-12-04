@@ -1,6 +1,6 @@
-import { createRecipeNavigation } from './voice-recipes.js?v=natural-20261202';
-import { dialogue } from './voice-dialogue.mjs?v=natural-20261202';
-import { readerAction, voiceTiming } from './voice-controller.mjs?v=natural-20261202';
+import { createRecipeNavigation } from './voice-recipes.js?v=p0-20261204';
+import { dialogue } from './voice-dialogue.mjs?v=p0-20261204';
+import { readerAction, voiceTiming } from './voice-controller.mjs?v=p0-20261204';
 export { readerAction };
 
 const copy = {
@@ -123,6 +123,7 @@ export function createArticleNavigation({ language, speak, resume, microphone, m
   let article;
   let finished;
   let load;
+  let readGeneration = 0;
 
   function attachReader(dialog, repeat, back) {
     const lang = language();
@@ -177,6 +178,7 @@ export function createArticleNavigation({ language, speak, resume, microphone, m
   const words = () => copy[language()];
   const reader = () => document.getElementById('dk-modal-reader');
   const closeArticle = () => {
+    readGeneration++;
     article = undefined;
     finished = undefined;
     load?.abort();
@@ -289,6 +291,7 @@ export function createArticleNavigation({ language, speak, resume, microphone, m
   }
 
   function suspendReading() {
+    readGeneration++;
     interruptReading();
     finished = article;
     recipes.pause();
@@ -298,11 +301,16 @@ export function createArticleNavigation({ language, speak, resume, microphone, m
     if (!article) return;
     finished = undefined;
     const context = article;
+    const generation = ++readGeneration;
     const end = (failed = false) => {
-      if (article !== context) return;
+      if (article !== context || generation !== readGeneration) return;
       finished = context;
       const copy = dialogue[language()];
-      speak(failed ? [words().unavailable, copy.ending] : copy.ending, {
+      const ending = {
+        text: copy.ending, pauseAfter: 0,
+        audio: new URL('./welcome/' + language() + '-article-end.mp3?v=1', import.meta.url).href
+      };
+      speak(failed ? [words().unavailable, ending] : [ending], {
         phase: 'article-end', reminders: copy.endingReminders, failed: resume
       });
     };

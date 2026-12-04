@@ -9,6 +9,8 @@ Each locale uses one Piper recording for its greeting and both choices. There is
 | `en-natural.mp3` | Piper, [LJ Speech medium (English)](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/ljspeech/medium/MODEL_CARD) |
 | `hu-natural.mp3` | Piper, [Anna medium (Hungarian)](https://huggingface.co/rhasspy/piper-voices/blob/main/hu/hu_HU/anna/medium/MODEL_CARD) |
 
+The four `*-article-end.mp3` recordings reuse the same Piper voices and attribution shown above. The published ending comes from `voice-dialogue.mjs`, which also provides the spoken fallback if media playback fails.
+
 ## CS
 
 Vítejte v DIA Kompasu. Jsem váš hlasový průvodce. Hlasové příkazy zadávejte v pauzách mezi předčítáním. Začínám s diabetem – řekněte jedna. Témata – řekněte dva.
