@@ -1,7 +1,7 @@
-import { dialogue } from './voice-dialogue.mjs?v=voice-names-20261208';
+import { dialogue } from './voice-dialogue.mjs?v=voice-start-reader-20261208';
 import { createSpeech } from './speech.js?v=p0-20261204';
-import { createVoiceController } from './voice-controller.mjs?v=voice-names-20261208';
-import { closingChoice, createArticleNavigation, normalizeVoice, readerAction } from './voice-articles.js?v=voice-names-20261208';
+import { createVoiceController } from './voice-controller.mjs?v=voice-start-reader-20261208';
+import { closingChoice, createArticleNavigation, normalizeVoice, readerAction } from './voice-articles.js?v=voice-start-reader-20261208';
 
 const translations = {
   cs: {
@@ -75,12 +75,12 @@ const secondChoice = {
 };
 const welcomeNavigation = {
   cs: {
-    options: [/^(jedna|jeden|1|zacinam s diabetem|zaciname s diabetem)$/, secondChoice.cs],
+    options: [/^(jedna|jeden|1|zacinam(?:e)?(?: s diabetem| s cukrovkou)?|zacneme s diabetem)$/, secondChoice.cs],
     back: /^(navrat|vrat se|vratit se|(?:vratit se |vrat se |vratte se )?zpet(?: do (?:predchoziho )?menu)?)$/,
     glossary: /^nazvoslovi$/
   },
   sk: {
-    options: [/^(jeden|jedna|1|zacinam s diabetom|zaciname s diabetom)$/, secondChoice.sk],
+    options: [/^(jeden|jedna|1|zacinam(?:e)?(?: s diabetom| s cukrovkou)?|zacneme s diabetom)$/, secondChoice.sk],
     back: /^(navrat|vrat sa|vratit sa|(?:vrat sa |vratit sa )?spat(?: do (?:predchadzajuceho )?menu)?)$/,
     glossary: /^nazvoslovie$/
   },
@@ -126,8 +126,8 @@ export function pickWelcomeOption(result, lang, isMainMenu) {
   // Short uncertain transcripts can include a valid alternative. Never replace a spoken question,
   // a labeled article choice or a context-specific phrase with a lower-ranked main-menu command.
   const uncertain = {
-    cs: /^(?:jed|jden|dv|d va|d ve|do va|do ve|dava|dvoj|va|ve)[a-z]{0,4}$/,
-    sk: /^(?:jed|jden|dv|d va|d ve|do va|do ve|dava|dvoj|va|ve)[a-z]{0,4}$/,
+    cs: /^(?:zacin[a-z]{0,8}|zacin(?:ame|am) s (?:dia[a-z]{0,10}|cukr[a-z]{0,8})|(?:jed|jden|dv|d va|d ve|do va|do ve|dava|dvoj|va|ve)[a-z]{0,4})$/,
+    sk: /^(?:zacin[a-z]{0,8}|zacin(?:ame|am) s (?:dia[a-z]{0,10}|cukr[a-z]{0,8})|(?:jed|jden|dv|d va|d ve|do va|do ve|dava|dvoj|va|ve)[a-z]{0,4})$/,
     en: /^(won|wan|too|to|tu)$/,
     hu: /^(eg|egy|ket|keto)[a-z]{0,3}$/
   };
@@ -352,13 +352,13 @@ export function mountCommunication(anchor, search, navigateWelcome) {
     return false;
   }
 
-  function speak(lines, { locale = language(), done, failed, article, phase, onBoundary, reminders, expireReminders } = {}) {
+  function speak(lines, { locale = language(), done, failed, article, phase, onBoundary, reminders, expireReminders, waitForMenuInput, menuEcho, isolateMenuCapture } = {}) {
     if (!voiceEnabled) {
       controller.setPhase('menu');
       done?.();
       return;
     }
-    controller.speak(lines, { locale, done, failed, onBoundary, reminders, expireReminders,
+    controller.speak(lines, { locale, done, failed, onBoundary, reminders, expireReminders, waitForMenuInput, menuEcho, isolateMenuCapture,
       phase: phase || (article ? 'article' : 'menu') });
   }
 
@@ -377,7 +377,7 @@ export function mountCommunication(anchor, search, navigateWelcome) {
     articles.reset();
     showReplay = false;
     welcomeMessage = '';
-    controller.welcome(new URL('./welcome/' + language() + '-named-menu.mp3?v=1', import.meta.url).href, {
+    controller.welcome(new URL('./welcome/' + language() + '-named-menu.mp3?v=2', import.meta.url).href, {
       done: playWelcomeFinish,
       failed(error) {
         showReplay = true;

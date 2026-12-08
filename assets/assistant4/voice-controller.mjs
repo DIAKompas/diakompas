@@ -2,6 +2,8 @@ const automaticErrors = new Set(['no-speech', 'aborted', 'network', 'audio-captu
 const attemptDelay = 350;
 const echoTail = 700;
 const maxCleanFinalDelay = 3000;
+const maxSpeechWithoutEnd = 4500;
+const menuAudioRelease = 180;
 const mainReminderGrace = 2000;
 export const voiceTiming = Object.freeze({
   item: 3000,
@@ -17,8 +19,8 @@ const spokenNumbers = {
 };
 
 const readerPhrases = {
-  cs: [['opakovat', 'zopakovat', 'opakuj', 'zopakuj', 'o pakovat', 'opakovat prosim', 'prosim opakovat'], ['navrat', 'na vrat', 'zpet', 'vrat se', 'vratit se', 'navrat prosim', 'prosim navrat', 'navrat zpet', 'zpet do nabidky', 'zpet do predchozi nabidky']],
-  sk: [['opakovat', 'zopakovat', 'opakuj', 'zopakuj', 'o pakovat', 'opakovat prosim', 'prosim opakovat'], ['navrat', 'na vrat', 'spat', 'vrat sa', 'vratit sa', 'navrat prosim', 'prosim navrat']],
+  cs: [['opakovani', 'opakovat', 'zopakovat', 'opakuj', 'zopakuj', 'o pakovat', 'opakovat prosim', 'prosim opakovat'], ['navrat', 'na vrat', 'zpet', 'vrat se', 'vratit se', 'navrat prosim', 'prosim navrat', 'navrat zpet', 'zpet do nabidky', 'zpet do predchozi nabidky']],
+  sk: [['opakovanie', 'opakovat', 'zopakovat', 'opakuj', 'zopakuj', 'o pakovat', 'opakovat prosim', 'prosim opakovat'], ['navrat', 'na vrat', 'spat', 'vrat sa', 'vratit sa', 'navrat prosim', 'prosim navrat']],
   en: [['repeat', 'read again'], ['go back', 'back', 'return']],
   hu: [['ismetles', 'ismeteld', 'olvasd ujra'], ['vissza']]
 };
@@ -86,7 +88,9 @@ export function createVoiceController({
   function syncDelay() {
     const current = delay;
     if (!current) return;
-    if (speechPending || (current.needsInput && !activeInput())) {
+    const awaitingMicrophone = current.needsInput === true ||
+      (current.needsInput === 'when-enabled' && enabled && !failure);
+    if (speechPending || (awaitingMicrophone && !activeInput())) {
       if (current.timer !== undefined) {
         unschedule(current.timer);
         current.remaining = Math.max(0, current.remaining - (now() - current.started));
@@ -125,6 +129,7 @@ export function createVoiceController({
 
   function transport() {
     if (!enabled || phase === 'off' || phase === 'welcome' || phase === 'answer') return null;
+    if (playback?.isolateMenuCapture && !playback.captureReady) return null;
     if (trackSupported && !echoUnavailable) return 'track';
     return 'native';
   }
@@ -258,6 +263,9 @@ export function createVoiceController({
       unschedule(finalResultTimer);
       speechPending = true;
       cleanSpeechOnset = line ? null : { job: playback, phase, until: Infinity };
+      // Android may omit both the end event and a final result. This must not
+      // leave a menu pause stalled indefinitely.
+      finalResultTimer = schedule(() => endUserSpeech(), maxSpeechWithoutEnd);
       syncDelay();
     };
     recognition.onspeechend = () => {
@@ -279,8 +287,13 @@ export function createVoiceController({
         recent = recent.filter(item => item.until > time);
         const fromPause = cleanSpeechOnset && cleanSpeechOnset.phase === phase &&
           cleanSpeechOnset.job === playback && cleanSpeechOnset.until >= time;
-        const recentSpeech = fromPause ? [line] : [line, ...recent.map(item => item.line)];
-        const isEcho = text => recentSpeech.some(line => containsSpokenCommand(line, normalize(text), locale().key));
+        const isolatedPause = playback?.isolateMenuCapture && playback.captureReady;
+        const recentSpeech = fromPause || isolatedPause ? [line] : [line, ...recent.map(item => item.line)];
+        const isEcho = text => {
+          const command = normalize(text);
+          return recentSpeech.some(line => containsSpokenCommand(line, command, locale().key) ||
+            playback?.menuEcho?.(line, command));
+        };
         if (isEcho(spoken)) {
           endUserSpeech();
           continue;
@@ -397,6 +410,10 @@ export function createVoiceController({
     const text = typeof item === 'string' ? item : item.text;
     job.pauseAfter = typeof item === 'string' ? 0 : item.pauseAfter;
     line = normalize(text);
+    if (job.isolateMenuCapture) {
+      job.captureReady = false;
+      retire();
+    }
     if (item.audio) {
       playClip(job, item);
       return;
@@ -413,9 +430,12 @@ export function createVoiceController({
       job.clip = undefined;
       unschedule(job.timer);
       player.onended = player.onerror = null;
-      if (!success) player.pause();
-      if (!success) job.lines.unshift(item.text);
-      next(job);
+      if (success) advanceAfterSpeech(job);
+      else {
+        player.pause();
+        job.lines.unshift({ ...item, audio: undefined });
+        next(job);
+      }
     }
     player.onended = () => settle(true);
     player.onerror = () => settle(false);
@@ -424,6 +444,27 @@ export function createVoiceController({
     job.timer = schedule(() => settle(false), 20000);
     try { Promise.resolve(player.play()).catch(() => settle(false)); }
     catch { settle(false); }
+  }
+
+  function advanceAfterSpeech(job) {
+    unschedule(job.timer);
+    rememberLine();
+    const pauseOrContinue = () => {
+      if (job.pauseAfter && job.lines.length) {
+        waitBefore(() => next(job), job.pauseAfter, job.waitForMenuInput ? 'when-enabled' : false);
+        if (job.isolateMenuCapture) ensureListening();
+        else status();
+      } else next(job);
+    };
+    if (job.isolateMenuCapture) {
+      // Use a fresh session for the quiet interval. Late recognizer results
+      // from the previous session cannot be mistaken for an intentional choice.
+      job.timer = schedule(() => {
+        if (job !== playback) return;
+        job.captureReady = true;
+        pauseOrContinue();
+      }, menuAudioRelease);
+    } else pauseOrContinue();
   }
 
   return {
@@ -495,12 +536,7 @@ export function createVoiceController({
     speechEnded() {
       const job = playback;
       if (!job || job.kind === 'welcome' || job.clip || delay) return;
-      unschedule(job.timer);
-      rememberLine();
-      if (job.pauseAfter && job.lines.length) {
-        waitBefore(() => next(job), job.pauseAfter);
-        status();
-      } else next(job);
+      advanceAfterSpeech(job);
     },
     speechFailed() { if (playback && playback.kind !== 'welcome') finish(playback, false); },
     isSpeaking(kind) { return playback?.kind === kind; },

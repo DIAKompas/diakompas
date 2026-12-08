@@ -109,3 +109,42 @@ for (const [lang, starting, topicsName] of [
 assert.equal(pickWelcomeOption([{ transcript: 'Začínám s diabetem' }], 'cs', true).destination, 0);
 assert.equal(pickWelcomeOption([{ transcript: '2' }], 'cs', true).destination, 1);
 console.log('PASS spoken section names across four languages, with numeric fallback');
+
+const readingChoices = [{ title: 'Co dělat po diagnóze' }, { title: 'Měření glykémie doma' }];
+for (const kind of [0, 2]) {
+  for (const command of ['mereni glykemie doma', 'precti mereni glykemie doma',
+    'otevri clanek cislo dve', 'druhy clanek']) {
+    assert.equal(pickMenuItem([command], readingChoices, kind, 'cs'), readingChoices[1], command);
+  }
+  assert.equal(pickMenuItem(['mereni glykemie doma'], [readingChoices[1], { ...readingChoices[1] }], kind, 'cs'), undefined);
+}
+console.log('PASS article title, numeric order and spoken action phrases in both menus');
+
+const topicArticles = [
+  { title: 'Jak si ověřit informace o diabetu na internetu' },
+  { title: 'Praktické tipy pro měření glykémie' },
+  { title: 'Diabetes a tělesná aktivita' }
+];
+for (const command of [
+  'clanek s nazvem jak si overit informace o diabetu na internetu',
+  'chci si precist clanek s nazvem jak overit informace o diabetu na internetu',
+  'jak overit infrormace o diabetu na internetu',
+  'jak overit informace internetu'
+]) {
+  assert.equal(pickMenuItem([command], topicArticles, 2, 'cs', true), topicArticles[0], command);
+}
+assert.equal(pickMenuItem(['jak overit infrormace o diabetu na internetu'], topicArticles, 2, 'cs'), undefined);
+assert.equal(pickMenuItem(['prakticke tipy mereni'], [
+  { title: 'Praktické tipy pro měření glykémie' },
+  { title: 'Praktické tipy k měření tlaku' }
+], 2, 'cs', true), undefined);
+assert.equal(pickMenuItem(['clanek cislo dva'], topicArticles, 2, 'cs', true), topicArticles[1]);
+console.log('PASS contextual spoken titles, filler removal, a small transcription error and ambiguous choices');
+
+assert.equal(readerAction('opakovani', 'cs'), 'repeat');
+assert.equal(readerAction('opakovanie', 'sk'), 'repeat');
+assert.equal(pickWelcomeOption([{ transcript: 'Začínáme' }], 'cs', true).destination, 0);
+assert.equal(pickWelcomeOption([{ transcript: 'Začneme s diabetem' }], 'cs', true).destination, 0);
+assert.equal(pickWelcomeOption([{ transcript: 'Začínáme s diabe' }, { transcript: 'Začínáme s diabetem' }], 'cs', true).destination, 0);
+assert.equal(pickWelcomeOption([{ transcript: 'Začínáme s diabetem jak?' }, { transcript: 'Začínáme s diabetem' }], 'cs', true).destination, -1);
+console.log('PASS repeat noun and safe alternatives for the spoken start section');

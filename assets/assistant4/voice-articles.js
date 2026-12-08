@@ -1,34 +1,34 @@
 import { createRecipeNavigation } from './voice-recipes.js?v=p0-20261204';
-import { dialogue } from './voice-dialogue.mjs?v=voice-names-20261208';
-import { nutritionTopicPhrase, readerAction, voiceTiming } from './voice-controller.mjs?v=voice-names-20261208';
+import { dialogue, recordedStartTitles } from './voice-dialogue.mjs?v=voice-start-reader-20261208';
+import { nutritionTopicPhrase, readerAction, voiceTiming } from './voice-controller.mjs?v=voice-start-reader-20261208';
 export { readerAction };
 
 const copy = {
   cs: {
     prefixes: ['krok', 'tema', 'clanek|cislo'],
     numbers: ['jedna|jeden', 'dva|dve', 'tri', 'ctyri', 'pet', 'sest', 'sedm', 'osm', 'devet', 'deset', 'jedenact', 'dvanact', 'trinact', 'ctrnact', 'patnact'],
-    menu: ['Řekněte slovo krok a jeho číslo.', 'Řekněte číslo nebo název tématu.', 'Řekněte číslo nebo název článku.'],
+    menu: ['Řekněte název nebo číslo kroku.', 'Řekněte číslo nebo název tématu.', 'Řekněte číslo nebo název článku.'],
     invalid: 'Tuto volbu jsem nerozpoznal.',
     unavailable: 'Text se nepodařilo otevřít nebo přečíst.'
   },
   sk: {
     prefixes: ['krok', 'tema', 'clanok|cislo'],
     numbers: ['jeden|jedna', 'dva|dve', 'tri', 'styri', 'pat', 'sest', 'sedem', 'osem', 'devat', 'desat', 'jedenast', 'dvanast', 'trinast', 'strnast', 'patnast'],
-    menu: ['Povedzte slovo krok a jeho číslo.', 'Povedzte číslo alebo názov témy.', 'Povedzte číslo alebo názov článku.'],
+    menu: ['Povedzte názov alebo číslo kroku.', 'Povedzte číslo alebo názov témy.', 'Povedzte číslo alebo názov článku.'],
     invalid: 'Túto voľbu som nerozpoznal.',
     unavailable: 'Text sa nepodarilo otvoriť alebo prečítať.'
   },
   en: {
     prefixes: ['step', 'topic', 'article|number'],
     numbers: ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen'],
-    menu: ['Say step followed by its number.', 'Say the topic number or title.', 'Say the article number or title.'],
+    menu: ['Say the step title or number.', 'Say the topic number or title.', 'Say the article number or title.'],
     invalid: 'I did not recognize that choice.',
     unavailable: 'The text could not be opened or read.'
   },
   hu: {
     prefixes: ['lepes', 'tema', 'cikk|szam'],
     numbers: ['egy|elso|egyes', 'ket|ketto|masodik|kettes', 'harom|harmadik|harmas', 'negy|negyedik|negyes', 'ot|otodik|otos', 'hat|hatodik|hatos', 'het|hetedik|hetes', 'nyolc|nyolcadik|nyolcas', 'kilenc', 'tiz', 'tizenegy', 'tizenketto', 'tizenharom', 'tizennegy', 'tizenot'],
-    menu: ['Mondja a lépés sorszámát.', 'Mondja a téma számát vagy címét.', 'Mondja a cikk számát vagy címét.'],
+    menu: ['Mondja a lépés címét vagy sorszámát.', 'Mondja a téma számát vagy címét.', 'Mondja a cikk számát vagy címét.'],
     invalid: 'Nem ismertem fel a választást.',
     unavailable: 'A szöveget nem sikerült megnyitni vagy felolvasni.'
   }
@@ -67,6 +67,12 @@ const choiceWords = {
   cs: 'cislo|bod|volba|moznost', sk: 'cislo|bod|volba|moznost',
   en: 'number|choice|option', hu: 'szam|pont|valasztas'
 };
+const menuVerbs = {
+  cs: /^(?:chci (?:si )?precist|precti mi|otevri mi|otevri|otevrete|precist|precti|prectete|vyber|vyberte) /,
+  sk: /^(?:chcem (?:si )?precitat|precitaj mi|otvor mi|otvor|otvorte|precitat|precitaj|precitajte|vyber|vyberte) /,
+  en: /^(?:open|read|select|choose) /,
+  hu: /^(?:nyissa meg|olvasd fel|valassza) /
+};
 const ordinals = {
   cs: ['prvni', 'druhy|druha|druhe', 'treti'],
   sk: ['prvy|prva|prve', 'druhy|druha|druhe', 'treti|tretia|tretie'],
@@ -74,19 +80,72 @@ const ordinals = {
 };
 
 export function numberFor(command, menu, lang) {
-  const prefix = copy[lang].prefixes[menu] + '|' + choiceWords[lang];
-  let number = command.replace(/^(?:prosim|please|kerem) | (?:prosim|please|kerem)$/g, '')
-    .replace(new RegExp('^(?:(?:' + prefix + ') )+'), '');
-  if (lang === 'hu') number = number.replace(new RegExp(' (?:' + prefix + ')$'), '');
+  const itemPrefix = menu === 0 && lang === 'cs' ? 'krok|clanek'
+    : menu === 0 && lang === 'sk' ? 'krok|clanok' : copy[lang].prefixes[menu];
+  const prefix = itemPrefix + '|' + choiceWords[lang];
+  const number = command.replace(/^(?:prosim|please|kerem) | (?:prosim|please|kerem)$/g, '')
+    .replace(menuVerbs[lang], '')
+    .replace(new RegExp('^(?:(?:' + prefix + ') )+'), '')
+    .replace(new RegExp(' (?:' + prefix + ')$'), '');
   if (/^\d+$/.test(number)) return Number(number);
   const position = copy[lang].numbers.findIndex(forms => forms.split('|').includes(number));
   if (position >= 0) return position + 1;
   return ordinals[lang].findIndex(forms => forms.split('|').includes(number)) + 1;
 }
 
-function titleMatch(command, items, kind, lang) {
+const articleTitleLeadIn = {
+  cs: /^(?:(?:clanek )?(?:s nazvem|nazev|nazvany) |clanek )/,
+  sk: /^(?:(?:clanok )?(?:s nazvom|nazov|nazvany) |clanok )/,
+  en: /^(?:the )?article (?:called |titled )?/,
+  hu: /^(?:a |az )?cikk /
+};
+
+const titleFillers = {
+  cs: /^(?:a|i|o|v|ve|na|u|z|ze|s|se|si|pro|pri|do)$/,
+  sk: /^(?:a|i|aj|o|v|vo|na|u|z|zo|s|so|si|pre|pri|do)$/,
+  en: /^(?:a|an|the|of|to|for|and|with|in|on)$/,
+  hu: /^(?:a|az|es|vagy|egy)$/
+};
+
+function closeTitleWord(a, b) {
+  if (a === b) return true;
+  if (typeof a !== 'string' || typeof b !== 'string' ||
+      Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 1) return false;
+  const [short, long] = a.length > b.length ? [b, a] : [a, b];
+  const index = [...short].findIndex((letter, i) => letter !== long[i]);
+  if (index < 0) return long.length === short.length + 1;
+  if (short.length < long.length) return short.slice(index) === long.slice(index + 1);
+  return short.slice(index + 1) === long.slice(index + 1) ||
+    short[index] === long[index + 1] && short[index + 1] === long[index] &&
+    short.slice(index + 2) === long.slice(index + 2);
+}
+
+function matchesArticleTitle(spoken, title, lang) {
+  const relevant = words => words.filter(word => !titleFillers[lang].test(word));
+  const said = relevant(spoken);
+  const target = relevant(title);
+  if (said.length < 2 || target.length < said.length || target.length - said.length > 2) return false;
+  // Prefer exact words in their original order. Allow one close word only
+  // when the rest identify the title and at least three words were spoken.
+  let index = 0;
+  for (const word of target) {
+    if (word === said[index]) index++;
+  }
+  if (index === said.length) return true;
+  if (said.length < 3) return false;
+  return target.some((_, start) => {
+    const words = target.slice(start, start + said.length);
+    return words.length === said.length && said.every((word, i) => closeTitleWord(word, words[i])) &&
+      said.filter((word, i) => word !== words[i]).length === 1;
+  });
+}
+
+function titleMatch(command, items, kind, lang, topicArticles = false) {
   const prefix = copy[lang].prefixes[kind];
-  const requested = command.replace(new RegExp('^(?:' + prefix + ') '), '');
+  const phrase = command.replace(/^(?:prosim|please|kerem) | (?:prosim|please|kerem)$/g, '')
+    .replace(menuVerbs[lang], '');
+  const requested = (topicArticles ? phrase.replace(articleTitleLeadIn[lang], '') : phrase)
+    .replace(new RegExp('^(?:' + prefix + ') '), '');
   const connectors = /^(a|i|aj|vs|versus|and|es)$/;
   const words = value => normalizeVoice(value).split(' ').filter(word => !connectors.test(word))
     .map(word => numberFor(word, kind, lang) || word);
@@ -103,12 +162,15 @@ function titleMatch(command, items, kind, lang) {
   if (spoken.length < 2) return undefined;
   const matches = named.filter(({ title }) => title.some((_, index) =>
     spoken.every((word, offset) => word === title[index + offset])));
-  return matches.length === 1 ? matches[0].item : undefined;
+  if (matches.length) return matches.length === 1 ? matches[0].item : undefined;
+  if (!topicArticles) return undefined;
+  const similar = named.filter(({ title }) => matchesArticleTitle(spoken, title, lang));
+  return similar.length === 1 ? similar[0].item : undefined;
 }
 
-export function pickMenuItem(commands, items, kind, lang) {
+export function pickMenuItem(commands, items, kind, lang, topicArticles = false) {
   const resolve = command => items[numberFor(command, kind, lang) - 1] ||
-    (kind === 0 ? undefined : titleMatch(command, items, kind, lang));
+    titleMatch(command, items, kind, lang, topicArticles);
   const first = resolve(commands[0]);
   if (first) return first;
   const matches = new Set(commands.slice(1).map(resolve).filter(Boolean));
@@ -218,6 +280,15 @@ export function createArticleNavigation({ language, speak, resume, microphone, m
     finished = undefined;
     speak([...prefix, ...context.lines], {
       locale: context.locale,
+      waitForMenuInput: context.kind === 'menu',
+      isolateMenuCapture: context.kind === 'menu',
+      menuEcho: context.kind === 'menu' && menu?.parent?.kind === 1
+        ? (line, command) => {
+          const numberedTitle = /^\d+ (.+)$/.exec(line);
+          if (!numberedTitle) return false;
+          const item = { title: numberedTitle[1] };
+          return titleMatch(command, [item], 2, language(), true) === item;
+        } : undefined,
       done: () => {
         if (context.kind === 'overview') finished = context;
         resume();
@@ -239,12 +310,17 @@ export function createArticleNavigation({ language, speak, resume, microphone, m
   }
 
   function announceMenu(prefix = []) {
-    const lines = [menu.kind === 1 ? { text: menu.title, pauseAfter: voiceTiming.item } : menu.title,
+    const lang = language();
+    const startAudio = number => new URL('./welcome/start/' + lang + '-' + number + '.mp3?v=1', import.meta.url).href;
+    const heading = menu.kind === 0 ? { text: menu.title, pauseAfter: 0, audio: startAudio(0) }
+      : { text: menu.title, pauseAfter: voiceTiming.item };
+    const lines = [heading,
       ...menu.items.map((item, index) => ({
         text: (index + 1) + '. ' + item.title,
-        pauseAfter: index < menu.items.length - 1 ? voiceTiming.item : 0
+        pauseAfter: voiceTiming.item,
+        audio: menu.kind === 0 && recordedStartTitles[lang]?.[index] === item.title ? startAudio(index + 1) : undefined
       })),
-      words().menu[menu.kind], dialogue[language()].actions];
+      words().menu[menu.kind], dialogue[lang].actions];
     readContent({ kind: 'menu', lines, back: backFromMenu }, prefix);
   }
 
@@ -456,7 +532,7 @@ export function createArticleNavigation({ language, speak, resume, microphone, m
     }
     if (menu && destination === -1) {
       const lang = language();
-      const item = pickMenuItem([command, ...alternatives], menu.items, menu.kind, lang);
+      const item = pickMenuItem([command, ...alternatives], menu.items, menu.kind, lang, menu.parent?.kind === 1);
       if (item) selectItem(item);
       else if (!speaking) speak(words().invalid);
       return 'výběr z nabídky';

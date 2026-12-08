@@ -167,3 +167,97 @@ assert.equal(failed, 1);
 assert.deepEqual(interrupted.spoken.map(([, text]) => text), ['mp3']);
 assert.equal(interrupted.state().phase, 'menu');
 console.log('PASS exclusive welcome playback, interrupted audio and expired reminders');
+
+const pauses = fixture((c, text) => { if (text === 'Článek dva') c.speak('Vybraný článek'); });
+pauses.controller.setEnabled(true);
+pauses.controller.speak([
+  { text: '1. První článek', pauseAfter: 3000 },
+  { text: '2. Druhý článek', pauseAfter: 3000 },
+  'Konec seznamu'
+], { waitForMenuInput: true });
+pauses.input().onaudiostart();
+pauses.input().onaudioend();
+pauses.controller.speechEnded();
+pauses.tick(5000);
+assert.deepEqual(pauses.spoken.map(([, title]) => title), ['1. První článek']);
+pauses.input().onaudiostart();
+pauses.tick(2999);
+assert.equal(pauses.spoken.length, 1);
+pauses.input().onspeechstart();
+pauses.tick(3000);
+assert.equal(pauses.spoken.length, 1, 'speech gets time to finish');
+pauses.tick(1501);
+assert.equal(pauses.spoken.at(-1)[1], '2. Druhý článek', 'missing end event cannot stall the list');
+pauses.controller.speechEnded();
+pauses.input().onspeechstart();
+pauses.final('Článek dva');
+assert.equal(pauses.spoken.at(-1)[1], 'Vybraný článek');
+pauses.tick(60000);
+assert.ok(!pauses.spoken.some(([, title]) => title === 'Konec seznamu'), 'a valid choice cancels old announcements');
+
+const micOff = fixture();
+micOff.controller.speak([{ text: 'První', pauseAfter: 3000 }, 'Druhý'], { waitForMenuInput: true });
+micOff.controller.speechEnded();
+micOff.tick(3000);
+assert.equal(micOff.spoken.at(-1)[1], 'Druhý', 'the list stays usable with the microphone off');
+console.log('PASS menu waits for actual audio, recovers from missing speech end, and cancels on article choice');
+
+const isolated = fixture((c, text) => {
+  if (text === 'Diabetická noha') {
+    c.speak('Vybraný článek', { phase: 'article' });
+    return true;
+  }
+});
+isolated.controller.setEnabled(true);
+isolated.controller.setPhase('menu');
+const beforeHeading = isolated.input();
+beforeHeading.onaudiostart();
+isolated.controller.speak([
+  { text: '1 Diabetická noha', pauseAfter: 3000 }, '2 Tělesná aktivita'
+], { waitForMenuInput: true, isolateMenuCapture: true });
+assert.equal(isolated.state().active, false);
+beforeHeading.onresult({ results: [[{ transcript: 'Diabetická noha' }]] });
+assert.equal(isolated.spoken.at(-1)[1], '1 Diabetická noha');
+isolated.controller.speechEnded();
+isolated.tick(179);
+assert.equal(isolated.input(), beforeHeading);
+isolated.tick(1);
+assert.notEqual(isolated.input(), beforeHeading);
+const pauseInput = isolated.input();
+pauseInput.onaudiostart();
+beforeHeading.onresult({ results: [[{ transcript: 'Diabetická noha' }]] });
+assert.equal(isolated.spoken.at(-1)[1], '1 Diabetická noha', 'late output from the retired session stays ignored');
+isolated.final('Diabetická noha'); // Android need not deliver a speechstart event.
+assert.equal(isolated.spoken.at(-1)[1], 'Vybraný článek');
+assert.equal(isolated.input(), pauseInput, 'continuous listening returns when reading the article');
+assert.equal(isolated.max(), 1);
+console.log('PASS isolated topic pause accepts the just-announced title without speechstart or stale echo');
+
+const recordedSteps = fixture();
+recordedSteps.controller.setEnabled(true);
+recordedSteps.controller.speak([
+  { text: '1. První krok', audio: '/steps/1.mp3', pauseAfter: 3000 },
+  { text: '2. Druhý krok', audio: '/steps/2.mp3', pauseAfter: 3000 },
+  'Konec'
+], { waitForMenuInput: true, isolateMenuCapture: true });
+assert.equal(recordedSteps.player.src, '/steps/1.mp3');
+recordedSteps.player.onended();
+recordedSteps.tick(180);
+recordedSteps.tick(5000);
+assert.equal(recordedSteps.player.src, '/steps/1.mp3', 'the audio list waits for an active microphone');
+recordedSteps.input().onaudiostart();
+recordedSteps.tick(2999);
+assert.equal(recordedSteps.player.src, '/steps/1.mp3');
+recordedSteps.tick(1);
+assert.equal(recordedSteps.player.src, '/steps/2.mp3');
+recordedSteps.player.onerror();
+assert.equal(recordedSteps.spoken.at(-1)[1], '2. Druhý krok', 'the browser voice is the audio fallback');
+recordedSteps.controller.speechEnded();
+recordedSteps.tick(180);
+recordedSteps.input().onaudiostart();
+recordedSteps.tick(2999);
+assert.equal(recordedSteps.spoken.at(-1)[1], '2. Druhý krok');
+recordedSteps.tick(1);
+assert.equal(recordedSteps.spoken.at(-1)[1], 'Konec');
+assert.equal(dialogue.cs.welcomeActions, 'Pro návrat řekněte: Návrat. Pro opakování řekněte: Opakování.');
+console.log('PASS recorded steps begin automatically and keep selection pauses on media fallback');
