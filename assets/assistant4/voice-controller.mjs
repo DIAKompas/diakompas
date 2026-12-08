@@ -1,6 +1,7 @@
 const automaticErrors = new Set(['no-speech', 'aborted', 'network', 'audio-capture']);
 const attemptDelay = 350;
 const echoTail = 700;
+const maxCleanFinalDelay = 3000;
 export const voiceTiming = Object.freeze({
   item: 3000,
   paragraph: 2000,
@@ -15,7 +16,7 @@ const spokenNumbers = {
 };
 
 const readerPhrases = {
-  cs: [['opakovat', 'zopakovat', 'opakuj', 'zopakuj', 'o pakovat', 'opakovat prosim', 'prosim opakovat'], ['navrat', 'na vrat', 'zpet', 'vrat se', 'vratit se', 'navrat prosim', 'prosim navrat']],
+  cs: [['opakovat', 'zopakovat', 'opakuj', 'zopakuj', 'o pakovat', 'opakovat prosim', 'prosim opakovat'], ['navrat', 'na vrat', 'zpet', 'vrat se', 'vratit se', 'navrat prosim', 'prosim navrat', 'navrat zpet', 'zpet do nabidky', 'zpet do predchozi nabidky']],
   sk: [['opakovat', 'zopakovat', 'opakuj', 'zopakuj', 'o pakovat', 'opakovat prosim', 'prosim opakovat'], ['navrat', 'na vrat', 'spat', 'vrat sa', 'vratit sa', 'navrat prosim', 'prosim navrat']],
   en: [['repeat', 'read again'], ['go back', 'back', 'return']],
   hu: [['ismetles', 'ismeteld', 'olvasd ujra'], ['vissza']]
@@ -64,7 +65,7 @@ export function createVoiceController({
   let echoUnavailable = false;
   let delay;
   let speechPending = false;
-  let cleanSpeechOnset = false;
+  let cleanSpeechOnset = null;
   let finalResultTimer;
 
   function activeInput() {
@@ -102,10 +103,10 @@ export function createVoiceController({
     syncDelay();
   }
 
-  function endUserSpeech() {
+  function endUserSpeech(keepOnset = false) {
     unschedule(finalResultTimer);
     speechPending = false;
-    cleanSpeechOnset = false;
+    if (!keepOnset) cleanSpeechOnset = null;
     syncDelay();
   }
 
@@ -250,13 +251,15 @@ export function createVoiceController({
       if (run !== current || current.retiring || current.ended) return;
       unschedule(finalResultTimer);
       speechPending = true;
-      cleanSpeechOnset = !line;
+      cleanSpeechOnset = line ? null : { job: playback, phase, until: Infinity };
       syncDelay();
     };
     recognition.onspeechend = () => {
       if (run !== current || current.retiring || !speechPending) return;
       unschedule(finalResultTimer);
-      finalResultTimer = schedule(endUserSpeech, voiceTiming.finalResult);
+      if (cleanSpeechOnset) cleanSpeechOnset.until = now() + maxCleanFinalDelay;
+      // The reading pause may end before Chrome delivers its final transcript.
+      finalResultTimer = schedule(() => endUserSpeech(true), voiceTiming.finalResult);
     };
     recognition.onresult = event => {
       if (run !== current || current.retiring) return;
@@ -268,7 +271,9 @@ export function createVoiceController({
         const spoken = normalize(result[0].transcript);
         const time = now();
         recent = recent.filter(item => item.until > time);
-        const recentSpeech = cleanSpeechOnset ? [line] : [line, ...recent.map(item => item.line)];
+        const fromPause = cleanSpeechOnset && cleanSpeechOnset.phase === phase &&
+          cleanSpeechOnset.job === playback && cleanSpeechOnset.until >= time;
+        const recentSpeech = fromPause ? [line] : [line, ...recent.map(item => item.line)];
         const isEcho = text => recentSpeech.some(line => containsSpokenCommand(line, normalize(text), locale().key));
         if (isEcho(spoken)) {
           endUserSpeech();

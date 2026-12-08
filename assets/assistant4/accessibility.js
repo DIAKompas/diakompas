@@ -1,6 +1,6 @@
 import { createSpeech } from './speech.js?v=p0-20261204';
-import { createVoiceController } from './voice-controller.mjs?v=p0-20261204';
-import { closingChoice, createArticleNavigation, normalizeVoice, readerAction } from './voice-articles.js?v=p0-20261204';
+import { createVoiceController } from './voice-controller.mjs?v=mic-menu-20261208';
+import { closingChoice, createArticleNavigation, normalizeVoice, readerAction } from './voice-articles.js?v=mic-menu-20261208';
 
 const translations = {
   cs: {
@@ -128,12 +128,12 @@ export function pickWelcomeOption(result, lang, isMainMenu) {
     en: /^(won|wan|too|to|tu)$/,
     hu: /^(eg|egy|ket|keto)[a-z]{0,3}$/
   };
-  if (!top || uncertain[lang].test(top)) {
-    for (const alternative of Array.from(result || []).slice(1)) {
-      const question = alternative.transcript?.trim() || '';
-      const destination = navigationDestination(normalizeVoice(question), lang, true);
-      if (destination === 0 || destination === 1) return { question, destination };
-    }
+  if (!top || uncertain[lang].test(top) || /^(?:[a-z] ?){1,2}$/.test(top)) {
+    const alternatives = Array.from(result || []).slice(1).map(entry => {
+      const question = entry.transcript?.trim() || '';
+      return { question, destination: navigationDestination(normalizeVoice(question), lang, true) };
+    }).filter(option => option.destination === 0 || option.destination === 1);
+    if (new Set(alternatives.map(option => option.destination)).size === 1) return alternatives[0];
   }
   return { question: primary, destination: -1 };
 }
@@ -334,7 +334,8 @@ export function mountCommunication(anchor, search, navigateWelcome) {
     const main = articles.state() === 'hlavní nabídka';
     const { question, destination } = pickWelcomeOption(result, lang, main);
     const command = normalizeVoice(question);
-    if (articles.handle(command, destination, queueActive)) return true;
+    const alternatives = result.slice(1).map(entry => normalizeVoice(entry.transcript.trim()));
+    if (articles.handle(command, destination, queueActive, alternatives)) return true;
     if (destination !== -1) {
       selectDestination(destination);
       return true;

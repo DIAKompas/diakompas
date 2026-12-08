@@ -1,6 +1,6 @@
 import { createRecipeNavigation } from './voice-recipes.js?v=p0-20261204';
 import { dialogue } from './voice-dialogue.mjs?v=p0-20261204';
-import { readerAction, voiceTiming } from './voice-controller.mjs?v=p0-20261204';
+import { readerAction, voiceTiming } from './voice-controller.mjs?v=mic-menu-20261208';
 export { readerAction };
 
 const copy = {
@@ -63,12 +63,25 @@ const text = node => (node?.innerText || node?.textContent)?.replace(/\s+/g, ' '
 export const normalizeVoice = value => value.toLowerCase().normalize('NFKD')
   .replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
-function numberFor(command, menu, lang) {
-  const prefix = copy[lang].prefixes[menu];
-  let number = command.replace(new RegExp('^(?:' + prefix + ') '), '');
+const choiceWords = {
+  cs: 'cislo|bod|volba|moznost', sk: 'cislo|bod|volba|moznost',
+  en: 'number|choice|option', hu: 'szam|pont|valasztas'
+};
+const ordinals = {
+  cs: ['prvni', 'druhy|druha|druhe', 'treti'],
+  sk: ['prvy|prva|prve', 'druhy|druha|druhe', 'treti|tretia|tretie'],
+  en: ['first', 'second', 'third'], hu: ['elso', 'masodik', 'harmadik']
+};
+
+export function numberFor(command, menu, lang) {
+  const prefix = copy[lang].prefixes[menu] + '|' + choiceWords[lang];
+  let number = command.replace(/^(?:prosim|please|kerem) | (?:prosim|please|kerem)$/g, '')
+    .replace(new RegExp('^(?:(?:' + prefix + ') )+'), '');
   if (lang === 'hu') number = number.replace(new RegExp(' (?:' + prefix + ')$'), '');
   if (/^\d+$/.test(number)) return Number(number);
-  return copy[lang].numbers.findIndex(forms => forms.split('|').includes(number)) + 1;
+  const position = copy[lang].numbers.findIndex(forms => forms.split('|').includes(number));
+  if (position >= 0) return position + 1;
+  return ordinals[lang].findIndex(forms => forms.split('|').includes(number)) + 1;
 }
 
 function titleMatch(command, items, kind, lang) {
@@ -81,10 +94,25 @@ function titleMatch(command, items, kind, lang) {
   const named = items.map(item => ({ item, title: words(item.title) }));
   const exact = named.filter(({ title }) => title.join(' ') === spoken.join(' '));
   if (exact.length === 1) return exact[0].item;
-  if (exact.length || spoken.length < 2) return undefined;
+  if (exact.length || !spoken.length) return undefined;
+  if (kind === 1 && (lang === 'cs' || lang === 'sk')
+      && /^(?:strava|stravovani|stravovanie|vyziva)(?: (?:a )?(?:strava|vyziva))?$/.test(requested)) {
+    const food = named.filter(({ title }) => title.join(' ') === 'vyziva recepty');
+    if (food.length === 1) return food[0].item;
+  }
+  if (spoken.length < 2) return undefined;
   const matches = named.filter(({ title }) => title.some((_, index) =>
     spoken.every((word, offset) => word === title[index + offset])));
   return matches.length === 1 ? matches[0].item : undefined;
+}
+
+export function pickMenuItem(commands, items, kind, lang) {
+  const resolve = command => items[numberFor(command, kind, lang) - 1] ||
+    (kind === 0 ? undefined : titleMatch(command, items, kind, lang));
+  const first = resolve(commands[0]);
+  if (first) return first;
+  const matches = new Set(commands.slice(1).map(resolve).filter(Boolean));
+  return matches.size === 1 ? matches.values().next().value : undefined;
 }
 
 function readingLines(body) {
@@ -266,7 +294,7 @@ export function createArticleNavigation({ language, speak, resume, microphone, m
       const topic = menu.kind === 1;
       if (topic || item.node.getAttribute('aria-expanded') === 'false') item.node.click();
       const nodes = topic
-        ? select('#articles-view [data-article-cat][data-open-article]:not([hidden])')
+        ? select('#articles-view [data-article-cat][data-open-article]').filter(node => !node.closest('[hidden]'))
         : select('#zacinam .dk-start-practical-panel a[data-dk-journey-article]');
       menu = {
         parent, kind: 2, title: item.title, source: item.node,
@@ -394,7 +422,7 @@ export function createArticleNavigation({ language, speak, resume, microphone, m
     observer.observe(content, { childList: true });
   }
 
-  function handle(command, destination, speaking) {
+  function handle(command, destination, speaking, alternatives = []) {
     if (recipes.active()) {
       const recipeChoice = closingChoice(command, language());
       return recipes.handle(command, recipeChoice >= 0 ? recipeChoice : destination, speaking)
@@ -428,8 +456,7 @@ export function createArticleNavigation({ language, speak, resume, microphone, m
     }
     if (menu && destination === -1) {
       const lang = language();
-      const item = menu.items[numberFor(command, menu.kind, lang) - 1] ||
-        (menu.kind === 0 ? undefined : titleMatch(command, menu.items, menu.kind, lang));
+      const item = pickMenuItem([command, ...alternatives], menu.items, menu.kind, lang);
       if (item) selectItem(item);
       else if (!speaking) speak(words().invalid);
       return 'výběr z nabídky';
