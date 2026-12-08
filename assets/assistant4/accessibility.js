@@ -1,6 +1,7 @@
+import { dialogue } from './voice-dialogue.mjs?v=voice-names-20261208';
 import { createSpeech } from './speech.js?v=p0-20261204';
-import { createVoiceController } from './voice-controller.mjs?v=voice-topic-choice-20261208';
-import { closingChoice, createArticleNavigation, normalizeVoice, readerAction } from './voice-articles.js?v=voice-topic-choice-20261208';
+import { createVoiceController } from './voice-controller.mjs?v=voice-names-20261208';
+import { closingChoice, createArticleNavigation, normalizeVoice, readerAction } from './voice-articles.js?v=voice-names-20261208';
 
 const translations = {
   cs: {
@@ -74,26 +75,22 @@ const secondChoice = {
 };
 const welcomeNavigation = {
   cs: {
-    labels: ['Začínám s diabetem', 'Témata'],
-    options: [/^(jedna|jeden|1|zacinam s diabetem)$/, secondChoice.cs],
+    options: [/^(jedna|jeden|1|zacinam s diabetem|zaciname s diabetem)$/, secondChoice.cs],
     back: /^(navrat|vrat se|vratit se|(?:vratit se |vrat se |vratte se )?zpet(?: do (?:predchoziho )?menu)?)$/,
     glossary: /^nazvoslovi$/
   },
   sk: {
-    labels: ['Začínam s diabetom', 'Témy'],
-    options: [/^(jeden|jedna|1|zacinam s diabetom)$/, secondChoice.sk],
+    options: [/^(jeden|jedna|1|zacinam s diabetom|zaciname s diabetom)$/, secondChoice.sk],
     back: /^(navrat|vrat sa|vratit sa|(?:vrat sa |vratit sa )?spat(?: do (?:predchadzajuceho )?menu)?)$/,
     glossary: /^nazvoslovie$/
   },
   en: {
-    labels: ['Getting started with diabetes', 'Topics'],
-    options: [/^(one|1|getting started with diabetes)$/, secondChoice.en],
+    options: [/^(one|1|getting started(?: with diabetes)?)$/, secondChoice.en],
     back: /^(back|go back|return)$/,
     glossary: /^glossary$/
   },
   hu: {
-    labels: ['Első lépések a cukorbetegséggel', 'Témák'],
-    options: [/^(egy|1|elso lepesek a cukorbetegseggel)$/, secondChoice.hu],
+    options: [/^(egy|1|elso lepesek(?: a cukorbetegseggel)?)$/, secondChoice.hu],
     back: /^vissza$/,
     glossary: /^szojegyzek$/
   }
@@ -291,7 +288,7 @@ export function mountCommunication(anchor, search, navigateWelcome) {
     replay.textContent = copy.replay;
     replay.hidden = !voiceEnabled || !showReplay;
     navigationButtons.forEach((button, index) => {
-      button.textContent = welcomeNavigation[lang].labels[index];
+      button.textContent = dialogue[lang].sections[index];
     });
     const text = policyBlocked ? copy[embedded ? 'frameBlocked' : 'denied']
       : snapshot.state === 'active' ? labels[0]
@@ -380,7 +377,7 @@ export function mountCommunication(anchor, search, navigateWelcome) {
     articles.reset();
     showReplay = false;
     welcomeMessage = '';
-    controller.welcome(new URL('./welcome/' + language() + '-natural.mp3?v=1', import.meta.url).href, {
+    controller.welcome(new URL('./welcome/' + language() + '-named-menu.mp3?v=1', import.meta.url).href, {
       done: playWelcomeFinish,
       failed(error) {
         showReplay = true;

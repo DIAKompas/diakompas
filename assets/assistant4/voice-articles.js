@@ -1,6 +1,6 @@
 import { createRecipeNavigation } from './voice-recipes.js?v=p0-20261204';
-import { dialogue } from './voice-dialogue.mjs?v=p0-20261204';
-import { nutritionTopicPhrase, readerAction, voiceTiming } from './voice-controller.mjs?v=voice-topic-choice-20261208';
+import { dialogue } from './voice-dialogue.mjs?v=voice-names-20261208';
+import { nutritionTopicPhrase, readerAction, voiceTiming } from './voice-controller.mjs?v=voice-names-20261208';
 export { readerAction };
 
 const copy = {
@@ -278,7 +278,7 @@ export function createArticleNavigation({ language, speak, resume, microphone, m
       : select('#topics .topic');
     menu = {
       kind: index,
-      title: text(document.querySelector(index === 0 ? '#dk-start-title' : '#topics [data-i18n="topics"]')),
+      title: dialogue[language()].sections[index],
       items: nodes.map(node => ({ title: text(node.querySelector('h3')), node }))
     };
     announceMenu();

@@ -1,8 +1,9 @@
 export const dialogue = {
   cs: {
     welcome: 'Vítejte v DIA Kompasu. Jsem váš hlasový průvodce. Hlasové příkazy zadávejte v pauzách mezi předčítáním.',
-    main: 'Začínám s diabetem – řekněte jedna. Témata – řekněte dva.',
-    mainReminders: ['Prosím, řekněte jedna nebo dva.', 'Až budete připraveni, řekněte jedna nebo dva.'],
+    sections: ['Začínáme s diabetem', 'Témata'],
+    main: 'Začínáme s diabetem. Řekněte: Začínáme s diabetem. Témata. Řekněte: Témata.',
+    mainReminders: ['Řekněte „Začínáme s diabetem“ nebo „Témata“.', 'Až budete připraveni, řekněte „Začínáme s diabetem“ nebo „Témata“.'],
     alreadyMain: 'Jste v hlavní nabídce.',
     actions: 'Pro zopakování nabídky řekněte Opakovat. Pro návrat do předchozí nabídky řekněte Návrat.',
     ending: 'Pokud si chcete článek poslechnout znovu, řekněte Opakovat. Pokud se chcete vrátit do předchozí nabídky, řekněte Návrat.',
@@ -10,8 +11,9 @@ export const dialogue = {
   },
   sk: {
     welcome: 'Vitajte v DIA Kompase. Som váš hlasový sprievodca. Hlasové príkazy zadávajte v prestávkach medzi čítaním.',
-    main: 'Začínam s diabetom – povedzte jeden. Témy – povedzte dva.',
-    mainReminders: ['Prosím, povedzte jeden alebo dva.', 'Keď budete pripravení, povedzte jeden alebo dva.'],
+    sections: ['Začíname s diabetom', 'Témy'],
+    main: 'Začíname s diabetom. Povedzte: Začíname s diabetom. Témy. Povedzte: Témy.',
+    mainReminders: ['Povedzte „Začíname s diabetom“ alebo „Témy“.', 'Keď budete pripravení, povedzte „Začíname s diabetom“ alebo „Témy“.'],
     alreadyMain: 'Ste v hlavnej ponuke.',
     actions: 'Ak chcete ponuku zopakovať, povedzte Opakovať. Ak sa chcete vrátiť do predchádzajúcej ponuky, povedzte Návrat.',
     ending: 'Ak si chcete článok vypočuť znova, povedzte Opakovať. Ak sa chcete vrátiť do predchádzajúcej ponuky, povedzte Návrat.',
@@ -19,8 +21,9 @@ export const dialogue = {
   },
   en: {
     welcome: 'Welcome to DIA Kompas. I’m your voice guide. Say your voice commands during the pauses in the reading.',
-    main: 'Getting started with diabetes – say one. Topics – say two.',
-    mainReminders: ['Please say one or two.', 'When you’re ready, say one or two.'],
+    sections: ['Getting started with diabetes', 'Topics'],
+    main: 'Getting started with diabetes. Say: Getting started with diabetes. Topics. Say: Topics.',
+    mainReminders: ['Say “Getting started with diabetes” or “Topics”.', 'When you’re ready, say “Getting started with diabetes” or “Topics”.'],
     alreadyMain: 'You’re at the main menu.',
     actions: 'To hear this menu again, say Repeat. To return to the previous menu, say Go back.',
     ending: 'If you want to hear the article again, say Repeat. If you want to return to the previous menu, say Go back.',
@@ -28,8 +31,9 @@ export const dialogue = {
   },
   hu: {
     welcome: 'Üdvözlöm a DIA Kompasban! Én vagyok a hangos útmutatója. A hangparancsokat a felolvasás szüneteiben mondja ki.',
-    main: 'Első lépések a cukorbetegséggel – mondja: egy. Témák – mondja: kettő.',
-    mainReminders: ['Kérem, mondja: egy vagy kettő.', 'Amikor készen áll, mondja: egy vagy kettő.'],
+    sections: ['Első lépések a cukorbetegséggel', 'Témák'],
+    main: 'Első lépések a cukorbetegséggel. Mondja: Első lépések a cukorbetegséggel. Témák. Mondja: Témák.',
+    mainReminders: ['Mondja: „Első lépések a cukorbetegséggel” vagy „Témák”.', 'Amikor készen áll, mondja: „Első lépések a cukorbetegséggel” vagy „Témák”.'],
     alreadyMain: 'Ez a főmenü.',
     actions: 'A menü ismétléséhez mondja: Ismétlés. Az előző menühöz mondja: Vissza.',
     ending: 'Ha újra szeretné hallani a cikket, mondja: Ismétlés. Az előző menühöz mondja: Vissza.',

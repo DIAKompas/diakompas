@@ -1,6 +1,6 @@
 # Spoken welcome recordings
 
-Each locale uses one Piper recording for its greeting and both choices. There is no guided listening pause between the choices. Speech recognition starts when the recording ends, subject to browser permission. The earlier audio is retained for existing revision references.
+Each locale uses one Piper recording for its greeting and both choices. The current recordings end in `-named-menu.mp3` and use the same voice sources in the table below. There is no guided listening pause between the choices. Speech recognition starts when the recording ends, subject to browser permission. The earlier audio is retained for existing revision references.
 
 | File | Voice source |
 | --- | --- |
@@ -13,16 +13,16 @@ The four `*-article-end.mp3` recordings reuse the same Piper voices and attribut
 
 ## CS
 
-Vítejte v DIA Kompasu. Jsem váš hlasový průvodce. Hlasové příkazy zadávejte v pauzách mezi předčítáním. Začínám s diabetem – řekněte jedna. Témata – řekněte dva.
+Vítejte v DIA Kompasu. Jsem váš hlasový průvodce. Hlasové příkazy zadávejte v pauzách mezi předčítáním. Začínáme s diabetem. Řekněte: Začínáme s diabetem. Témata. Řekněte: Témata.
 
 ## SK
 
-Vitajte v DIA Kompase. Som váš hlasový sprievodca. Hlasové príkazy zadávajte v prestávkach medzi čítaním. Začínam s diabetom – povedzte jeden. Témy – povedzte dva.
+Vitajte v DIA Kompase. Som váš hlasový sprievodca. Hlasové príkazy zadávajte v prestávkach medzi čítaním. Začíname s diabetom. Povedzte: Začíname s diabetom. Témy. Povedzte: Témy.
 
 ## EN
 
-Welcome to DIA Kompas. I’m your voice guide. Say your voice commands during the pauses in the reading. Getting started with diabetes – say one. Topics – say two.
+Welcome to DIA Kompas. I’m your voice guide. Say your voice commands during the pauses in the reading. Getting started with diabetes. Say: Getting started with diabetes. Topics. Say: Topics.
 
 ## HU
 
-Üdvözlöm a DIA Kompasban! Én vagyok a hangos útmutatója. A hangparancsokat a felolvasás szüneteiben mondja ki. Első lépések a cukorbetegséggel – mondja: egy. Témák – mondja: kettő.
+Üdvözlöm a DIA Kompasban! Én vagyok a hangos útmutatója. A hangparancsokat a felolvasás szüneteiben mondja ki. Első lépések a cukorbetegséggel. Mondja: Első lépések a cukorbetegséggel. Témák. Mondja: Témák.

@@ -95,3 +95,17 @@ input.onspeechstart();
 say('vyzivova recepty');
 assert.deepEqual(heard, ['2', 'vyzivova recepty'], 'a new utterance in the pause can select the same topic');
 console.log('PASS nutrition variants, safe topic echo and first selection in a pause');
+
+for (const [lang, starting, topicsName] of [
+  ['cs', 'Začínáme s diabetem', 'Témata'],
+  ['sk', 'Začíname s diabetom', 'Témy'],
+  ['en', 'Getting started with diabetes', 'Topics'],
+  ['hu', 'Első lépések a cukorbetegséggel', 'Témák']
+]) {
+  assert.equal(pickWelcomeOption([{ transcript: starting + '.' }], lang, true).destination, 0);
+  assert.equal(pickWelcomeOption([{ transcript: topicsName + '.' }], lang, true).destination, 1);
+  assert.equal(pickWelcomeOption([{ transcript: topicsName }], lang, false).destination, -1);
+}
+assert.equal(pickWelcomeOption([{ transcript: 'Začínám s diabetem' }], 'cs', true).destination, 0);
+assert.equal(pickWelcomeOption([{ transcript: '2' }], 'cs', true).destination, 1);
+console.log('PASS spoken section names across four languages, with numeric fallback');

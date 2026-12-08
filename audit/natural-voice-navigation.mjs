@@ -44,19 +44,19 @@ assert.deepEqual(voiceTiming.reminders, [5000, 10000]);
 assert.equal(voiceTiming.item, 3000);
 assert.equal(voiceTiming.paragraph, 2000);
 assert.equal(dialogue.cs.welcome, 'Vítejte v DIA Kompasu. Jsem váš hlasový průvodce. Hlasové příkazy zadávejte v pauzách mezi předčítáním.');
-assert.equal(dialogue.cs.main, 'Začínám s diabetem – řekněte jedna. Témata – řekněte dva.');
+assert.equal(dialogue.cs.main, 'Začínáme s diabetem. Řekněte: Začínáme s diabetem. Témata. Řekněte: Témata.');
 assert.equal(dialogue.cs.ending, 'Pokud si chcete článek poslechnout znovu, řekněte Opakovat. Pokud se chcete vrátit do předchozí nabídky, řekněte Návrat.');
-assert.deepEqual(dialogue.cs.mainReminders, ['Prosím, řekněte jedna nebo dva.', 'Až budete připraveni, řekněte jedna nebo dva.']);
+assert.deepEqual(dialogue.cs.mainReminders, ['Řekněte „Začínáme s diabetem“ nebo „Témata“.', 'Až budete připraveni, řekněte „Začínáme s diabetem“ nebo „Témata“.']);
 assert.deepEqual(dialogue.cs.endingReminders, ['Prosím, řekněte Opakovat nebo Návrat.', 'Až budete připraveni, řekněte Opakovat nebo Návrat.']);
 for (const [locale, copy] of Object.entries(dialogue)) {
   assert.equal(copy.mainReminders.length, 2);
   assert.equal(copy.endingReminders.length, 2);
   assert.ok(copy.actions && copy.alreadyMain);
-  const bytes = readFileSync(new URL('../assets/assistant4/welcome/' + locale + '-natural.mp3', import.meta.url));
+  const bytes = readFileSync(new URL('../assets/assistant4/welcome/' + locale + '-named-menu.mp3', import.meta.url));
   assert.ok(bytes.length > 20000);
 }
 
-const q = fixture((c, text) => { if (text === 'Jedna') c.speak('Kroky'); });
+const q = fixture((c, text) => { if (text === dialogue.cs.sections[0]) c.speak('Kroky'); });
 q.controller.setEnabled(true);
 q.controller.welcome('/one-contiguous-welcome.mp3', {
   done: () => q.controller.speak([], { reminders: dialogue.cs.mainReminders })
@@ -81,7 +81,7 @@ q.controller.speechEnded();
 q.tick(60000);
 assert.equal(q.spoken.length, 3);
 assert.equal(q.state().active, true);
-q.final('Jedna');
+q.final(dialogue.cs.sections[0]);
 assert.equal(q.spoken.at(-1)[1], 'Kroky');
 assert.equal(q.max(), 1);
 console.log('PASS welcome, 5/10 seconds, two reminders, command after a minute');
