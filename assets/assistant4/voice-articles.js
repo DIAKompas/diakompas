@@ -1,6 +1,6 @@
 import { createRecipeNavigation } from './voice-recipes.js?v=p0-20261204';
 import { dialogue } from './voice-dialogue.mjs?v=p0-20261204';
-import { readerAction, voiceTiming } from './voice-controller.mjs?v=mic-menu-20261208';
+import { nutritionTopicPhrase, readerAction, voiceTiming } from './voice-controller.mjs?v=voice-topic-choice-20261208';
 export { readerAction };
 
 const copy = {
@@ -96,7 +96,7 @@ function titleMatch(command, items, kind, lang) {
   if (exact.length === 1) return exact[0].item;
   if (exact.length || !spoken.length) return undefined;
   if (kind === 1 && (lang === 'cs' || lang === 'sk')
-      && /^(?:strava|stravovani|stravovanie|vyziva)(?: (?:a )?(?:strava|vyziva))?$/.test(requested)) {
+      && (nutritionTopicPhrase.test(requested) || /^(?:strava|stravovani|stravovanie|vyziva)(?: (?:a )?(?:strava|vyziva))?$/.test(requested))) {
     const food = named.filter(({ title }) => title.join(' ') === 'vyziva recepty');
     if (food.length === 1) return food[0].item;
   }
@@ -231,7 +231,7 @@ export function createArticleNavigation({ language, speak, resume, microphone, m
     finished = undefined;
     const copy = dialogue[language()];
     if (alreadyThere) speak(copy.alreadyMain);
-    else speak(afterWelcome ? [] : copy.main, { reminders: copy.mainReminders });
+    else speak(afterWelcome ? [] : copy.main, { reminders: copy.mainReminders, expireReminders: true });
   }
 
   function announceOverview(lines, back) {
@@ -239,7 +239,7 @@ export function createArticleNavigation({ language, speak, resume, microphone, m
   }
 
   function announceMenu(prefix = []) {
-    const lines = [menu.title,
+    const lines = [menu.kind === 1 ? { text: menu.title, pauseAfter: voiceTiming.item } : menu.title,
       ...menu.items.map((item, index) => ({
         text: (index + 1) + '. ' + item.title,
         pauseAfter: index < menu.items.length - 1 ? voiceTiming.item : 0

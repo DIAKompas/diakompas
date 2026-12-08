@@ -2,6 +2,7 @@ const automaticErrors = new Set(['no-speech', 'aborted', 'network', 'audio-captu
 const attemptDelay = 350;
 const echoTail = 700;
 const maxCleanFinalDelay = 3000;
+const mainReminderGrace = 2000;
 export const voiceTiming = Object.freeze({
   item: 3000,
   paragraph: 2000,
@@ -29,6 +30,9 @@ export function readerAction(command, locale) {
   return null;
 }
 
+// Exact Czech/Slovak ASR variants, shared by topic routing and echo protection.
+export const nutritionTopicPhrase = /^(?:(?:tema|otevri|otvor) )?(?:(?:vyziva|vyzivova|vyzivove|strava) (?:a |aj )?recepty|recepty a vyziva)$/;
+
 export function containsSpokenCommand(text, command, locale) {
   const aliases = spokenNumbers[locale] || [];
   const key = value => ' ' + value.split(' ').map(word => {
@@ -36,6 +40,8 @@ export function containsSpokenCommand(text, command, locale) {
     return index < 0 ? word : String(index + 1);
   }).join(' ') + ' ';
   if (!command) return false;
+  if ((locale === 'cs' || locale === 'sk') && nutritionTopicPhrase.test(command) &&
+      /(?:^| )(?:vyziva|vyzivova|vyzivove|strava) (?:a |aj )?recepty(?: |$)/.test(text)) return true;
   const synonyms = readerPhrases[locale]?.find(group => group.includes(command)) || [command];
   const spoken = key(text);
   return synonyms.some(phrase => spoken.includes(key(phrase)));
@@ -45,7 +51,7 @@ export function containsSpokenCommand(text, command, locale) {
 // recognizer or interrupted utterance cannot change the current job.
 export function createVoiceController({
   player, speech, getStream, newRecognition, trackSupported, locale, normalize, onState, onResult,
-  now = () => performance.now(), schedule = setTimeout, unschedule = clearTimeout
+  now = () => performance.now(), wallTime = Date.now, schedule = setTimeout, unschedule = clearTimeout
 }) {
   let phase = 'off';
   let enabled = false;
@@ -350,7 +356,7 @@ export function createVoiceController({
     unschedule(previous.timer);
     rememberLine();
     if (previous.kind === 'welcome' || previous.clip) {
-      player.onended = player.onerror = null;
+      player.onended = player.onerror = player.onpause = null;
       player.pause();
     }
     if (previous.kind !== 'welcome') speech.stop();
@@ -375,7 +381,12 @@ export function createVoiceController({
       if (reminder === undefined) finish(job, true);
       else {
         const interval = voiceTiming.reminders[job.reminderIndex++];
+        const deadline = wallTime() + interval + mainReminderGrace;
         waitBefore(() => {
+          if (job.expireReminders && wallTime() > deadline) {
+            finish(job, true);
+            return;
+          }
           job.lines.push(reminder);
           next(job);
         }, interval, true);
@@ -453,6 +464,9 @@ export function createVoiceController({
       playback = job;
       player.onended = () => finish(job, true);
       player.onerror = () => finish(job, false);
+      player.onpause = () => {
+        if (!player.ended) finish(job, false);
+      };
       if (player.src !== url) player.src = url;
       else player.currentTime = 0;
       job.timer = schedule(() => finish(job, false), 35000);

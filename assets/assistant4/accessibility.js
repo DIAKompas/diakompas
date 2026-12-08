@@ -1,6 +1,6 @@
 import { createSpeech } from './speech.js?v=p0-20261204';
-import { createVoiceController } from './voice-controller.mjs?v=mic-menu-20261208';
-import { closingChoice, createArticleNavigation, normalizeVoice, readerAction } from './voice-articles.js?v=mic-menu-20261208';
+import { createVoiceController } from './voice-controller.mjs?v=voice-topic-choice-20261208';
+import { closingChoice, createArticleNavigation, normalizeVoice, readerAction } from './voice-articles.js?v=voice-topic-choice-20261208';
 
 const translations = {
   cs: {
@@ -66,28 +66,34 @@ const translations = {
 };
 
 const locales = { cs: 'cs-CZ', sk: 'sk-SK', en: 'en-GB', hu: 'hu-HU' };
+const secondChoice = {
+  cs: /^(?:d va|dv a|d v a|d ve|dv e|d v e|dva|dve|2|druha(?: moznost| volba)?|druhou(?: moznost| volbu)?|temata|otevri temata|otevrit temata|prejit na temata)$/,
+  sk: /^(?:d va|dv a|d v a|d ve|dv e|d v e|dva|dve|2|druha(?: moznost| volba)?|druhu(?: moznost| volbu)?|temy|otvor temy|otvorit temy|prejst na temy)$/,
+  en: /^(?:two|second|2|topics|open topics|go to topics)$/,
+  hu: /^(?:ketto|ket|masodik|2|temak|temak megnyitasa)$/
+};
 const welcomeNavigation = {
   cs: {
     labels: ['Začínám s diabetem', 'Témata'],
-    options: [/^(jedna|jeden|1|zacinam s diabetem)$/, /^(dva|d ve|d va|dve|2|temata)$/],
+    options: [/^(jedna|jeden|1|zacinam s diabetem)$/, secondChoice.cs],
     back: /^(navrat|vrat se|vratit se|(?:vratit se |vrat se |vratte se )?zpet(?: do (?:predchoziho )?menu)?)$/,
     glossary: /^nazvoslovi$/
   },
   sk: {
     labels: ['Začínam s diabetom', 'Témy'],
-    options: [/^(jeden|jedna|1|zacinam s diabetom)$/, /^(dva|d ve|d va|dve|2|temy)$/],
+    options: [/^(jeden|jedna|1|zacinam s diabetom)$/, secondChoice.sk],
     back: /^(navrat|vrat sa|vratit sa|(?:vrat sa |vratit sa )?spat(?: do (?:predchadzajuceho )?menu)?)$/,
     glossary: /^nazvoslovie$/
   },
   en: {
     labels: ['Getting started with diabetes', 'Topics'],
-    options: [/^(one|1|getting started with diabetes)$/, /^(two|2|topics)$/],
+    options: [/^(one|1|getting started with diabetes)$/, secondChoice.en],
     back: /^(back|go back|return)$/,
     glossary: /^glossary$/
   },
   hu: {
     labels: ['Első lépések a cukorbetegséggel', 'Témák'],
-    options: [/^(egy|1|elso lepesek a cukorbetegseggel)$/, /^(ketto|ket|2|temak)$/],
+    options: [/^(egy|1|elso lepesek a cukorbetegseggel)$/, secondChoice.hu],
     back: /^vissza$/,
     glossary: /^szojegyzek$/
   }
@@ -105,7 +111,7 @@ export function navigationDestination(command, lang, isMainMenu) {
 }
 
 const numberedPrefixes = { cs: /^(cislo|moznost|volba|bod) /, sk: /^(cislo|moznost|volba|bod) /,
-  en: /^(number|choice) /, hu: /^(szam|valasztas) / };
+  en: /^(number|choice|option) /, hu: /^(szam|valasztas) / };
 const navigationCommandPrefixes = {
   cs: /^(?:prosim )?(bod|krok|tema|temata|clanek|cislo)(?: |$)/,
   sk: /^(?:prosim )?(bod|krok|tema|temy|clanok|cislo)(?: |$)/,
@@ -123,8 +129,8 @@ export function pickWelcomeOption(result, lang, isMainMenu) {
   // Short uncertain transcripts can include a valid alternative. Never replace a spoken question,
   // a labeled article choice or a context-specific phrase with a lower-ranked main-menu command.
   const uncertain = {
-    cs: /^(?:jed|jden|dv|d va|d ve|do va|do ve|va|ve)[a-z]{0,4}$/,
-    sk: /^(?:jed|jden|dv|d va|d ve|do va|do ve|va|ve)[a-z]{0,4}$/,
+    cs: /^(?:jed|jden|dv|d va|d ve|do va|do ve|dava|dvoj|va|ve)[a-z]{0,4}$/,
+    sk: /^(?:jed|jden|dv|d va|d ve|do va|do ve|dava|dvoj|va|ve)[a-z]{0,4}$/,
     en: /^(won|wan|too|to|tu)$/,
     hu: /^(eg|egy|ket|keto)[a-z]{0,3}$/
   };
@@ -349,13 +355,13 @@ export function mountCommunication(anchor, search, navigateWelcome) {
     return false;
   }
 
-  function speak(lines, { locale = language(), done, failed, article, phase, onBoundary, reminders } = {}) {
+  function speak(lines, { locale = language(), done, failed, article, phase, onBoundary, reminders, expireReminders } = {}) {
     if (!voiceEnabled) {
       controller.setPhase('menu');
       done?.();
       return;
     }
-    controller.speak(lines, { locale, done, failed, onBoundary, reminders,
+    controller.speak(lines, { locale, done, failed, onBoundary, reminders, expireReminders,
       phase: phase || (article ? 'article' : 'menu') });
   }
 
@@ -403,10 +409,16 @@ export function mountCommunication(anchor, search, navigateWelcome) {
     if (voiceEnabled) playWelcome();
     else controller.setPhase('menu');
   }
-  const observer = new MutationObserver(enter);
+  let lastLanguage = language();
+  const observer = new MutationObserver(() => {
+    const nextLanguage = language();
+    if (nextLanguage === lastLanguage) return;
+    lastLanguage = nextLanguage;
+    enter();
+  });
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && snapshot.state !== 'waiting') suspend();
+    if (document.hidden && (snapshot.phase === 'welcome' || snapshot.state !== 'waiting')) suspend();
     if (!document.hidden && inBlindMode() && snapshot.phase === 'off') controller.setPhase('menu');
   });
   window.addEventListener('pagehide', suspend);

@@ -12,7 +12,7 @@ function fixture(onCommand = () => {}) {
     player, speech: { read: text => spoken.push([now, text]), stop() {} }, trackSupported: false,
     locale: () => ({ key: 'cs', tag: 'cs-CZ' }), normalize,
     onState: value => { state = value; }, onResult: (result, phase) => onCommand(controller, result[0].transcript, phase),
-    now: () => now,
+    now: () => now, wallTime: () => now,
     schedule(fn, duration) { const key = ++id; timers.set(key, { fn, at: now + duration }); return key; },
     unschedule(key) { timers.delete(key); },
     newRecognition() {
@@ -133,3 +133,37 @@ e.tick(60000);
 assert.equal(e.spoken.length, 3);
 assert.equal(e.state().active, true);
 console.log('PASS ending, capture restart preserves remaining silence and two reminders');
+
+const late = fixture((c, text) => { if (text === 'Dva') c.speak('Témata'); });
+late.controller.setEnabled(true);
+late.controller.welcome('/welcome.mp3', {
+  done: () => late.controller.speak([], { reminders: dialogue.cs.mainReminders, expireReminders: true })
+});
+assert.equal(late.input(), undefined, 'opening audio has exclusive focus');
+const staleEnd = late.player.onended;
+late.player.onended();
+late.input().onaudiostart();
+late.input().onaudioend();
+late.tick(20 * 60 * 1000);
+late.input().onaudiostart();
+late.tick(20 * 1000);
+staleEnd();
+assert.deepEqual(late.spoken.map(([, text]) => text), ['mp3'], 'old reminders and media callbacks cannot speak');
+late.final('Dva');
+assert.equal(late.spoken.at(-1)[1], 'Témata');
+
+const interrupted = fixture();
+let failed = 0;
+interrupted.controller.setEnabled(true);
+interrupted.controller.welcome('/interrupted.mp3', {
+  done: () => assert.fail('an interrupted welcome must never restart the menu'),
+  failed: () => { failed++; }
+});
+const staleCompletion = interrupted.player.onended;
+interrupted.player.onpause();
+staleCompletion();
+interrupted.tick(20 * 60 * 1000);
+assert.equal(failed, 1);
+assert.deepEqual(interrupted.spoken.map(([, text]) => text), ['mp3']);
+assert.equal(interrupted.state().phase, 'menu');
+console.log('PASS exclusive welcome playback, interrupted audio and expired reminders');

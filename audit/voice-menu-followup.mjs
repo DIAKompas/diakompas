@@ -63,3 +63,35 @@ controller.speechEnded(); // The second spoken card now appears in the echo tail
 say('2');
 assert.deepEqual(heard, ['2']);
 console.log('PASS contextual numbering, safe alternatives, nutrition aliases and delayed final from a pause');
+
+for (const [lang, transcripts] of [
+  ['cs', ['Dva.', 'Dvě', 'dv a', 'Otevři témata', 'Možnost dvě']],
+  ['sk', ['Dva.', 'Dve', 'dv a', 'Otvor témy']],
+  ['en', ['Two.', 'Option two', 'Open topics']],
+  ['hu', ['Kettő.', 'Második', 'Témák megnyitása']]
+]) {
+  for (const transcript of transcripts) {
+    assert.equal(pickWelcomeOption([{ transcript }], lang, true).destination, 1, transcript);
+    assert.equal(pickWelcomeOption([{ transcript }], lang, false).destination, -1, transcript);
+  }
+}
+assert.equal(pickWelcomeOption([{ transcript: 'Jak otevřu témata?' }], 'cs', true).destination, -1);
+
+for (const lang of ['cs', 'sk']) {
+  for (const command of ['vyzivova recepty', 'vyzivove recepty', 'vyziva recepty', 'strava a recepty', 'tema vyzivova recepty']) {
+    assert.equal(pickMenuItem([command], topics, 1, lang), food);
+    assert.equal(pickMenuItem([command], [food, { ...food }], 1, lang), undefined);
+  }
+  assert.equal(pickMenuItem(['co jsou vyzivove recepty'], topics, 1, lang), undefined);
+  assert.equal(pickMenuItem(['vyzivova recepty'], topics, 2, lang), undefined);
+  assert.equal(pickWelcomeOption([{ transcript: 'Dává' }, { transcript: 'Dva' }], lang, true).destination, 1);
+  assert.equal(pickWelcomeOption([{ transcript: 'Druhá možnost' }], lang, true).destination, 1);
+}
+controller.speak([{ text: '2 vyziva a recepty', pauseAfter: 3000 }, '3 pohyb']);
+say('vyzivova recepty');
+assert.deepEqual(heard, ['2'], 'recognizer variants of the spoken topic must not self-select');
+controller.speechEnded();
+input.onspeechstart();
+say('vyzivova recepty');
+assert.deepEqual(heard, ['2', 'vyzivova recepty'], 'a new utterance in the pause can select the same topic');
+console.log('PASS nutrition variants, safe topic echo and first selection in a pause');
