@@ -966,5 +966,41 @@
     "published": "2026-12-02",
     "updated": "2026-12-02",
     "sourceSHA256": "0d6bcdb16521cc522b310ec7ad6fb14d09f1eaf867679ac7af0e93137ac32d77"
+  },
+  {
+    "id": "jak-overit-informace-o-diabetu-20261208",
+    "language": "cs",
+    "canonicalURL": "https://diakompas.github.io/diakompas/cs/clanky/jak-overit-informace-o-diabetu-20261208/",
+    "legacyURL": "https://diakompas.github.io/diakompas/#clanek-jak-overit-informace-o-diabetu-20261208",
+    "published": "2026-12-08",
+    "updated": "2026-12-08",
+    "sourceSHA256": "dc936266f85e743c75901e3f92f9ca7ae6331e5a55a4b92d3b391452fbeede45"
+  },
+  {
+    "id": "jak-overit-informace-o-diabetu-20261208",
+    "language": "sk",
+    "canonicalURL": "https://diakompas.github.io/diakompas/sk/clanky/jak-overit-informace-o-diabetu-20261208/",
+    "legacyURL": "https://diakompas.github.io/diakompas/#clanek-jak-overit-informace-o-diabetu-20261208",
+    "published": "2026-12-08",
+    "updated": "2026-12-08",
+    "sourceSHA256": "dc936266f85e743c75901e3f92f9ca7ae6331e5a55a4b92d3b391452fbeede45"
+  },
+  {
+    "id": "jak-overit-informace-o-diabetu-20261208",
+    "language": "en",
+    "canonicalURL": "https://diakompas.github.io/diakompas/en/clanky/jak-overit-informace-o-diabetu-20261208/",
+    "legacyURL": "https://diakompas.github.io/diakompas/#clanek-jak-overit-informace-o-diabetu-20261208",
+    "published": "2026-12-08",
+    "updated": "2026-12-08",
+    "sourceSHA256": "dc936266f85e743c75901e3f92f9ca7ae6331e5a55a4b92d3b391452fbeede45"
+  },
+  {
+    "id": "jak-overit-informace-o-diabetu-20261208",
+    "language": "hu",
+    "canonicalURL": "https://diakompas.github.io/diakompas/hu/clanky/jak-overit-informace-o-diabetu-20261208/",
+    "legacyURL": "https://diakompas.github.io/diakompas/#clanek-jak-overit-informace-o-diabetu-20261208",
+    "published": "2026-12-08",
+    "updated": "2026-12-08",
+    "sourceSHA256": "dc936266f85e743c75901e3f92f9ca7ae6331e5a55a4b92d3b391452fbeede45"
   }
 ]
