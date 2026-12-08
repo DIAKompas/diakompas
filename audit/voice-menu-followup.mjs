@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { pickMenuItem } from '../assets/assistant4/voice-articles.js';
+import { createArticleNavigation, pickMenuItem, startStepHint, numberFor, normalizeVoice } from '../assets/assistant4/voice-articles.js';
 import { pickWelcomeOption } from '../assets/assistant4/accessibility.js';
 import { createVoiceController, readerAction } from '../assets/assistant4/voice-controller.mjs';
 
@@ -148,3 +148,91 @@ assert.equal(pickWelcomeOption([{ transcript: 'Začneme s diabetem' }], 'cs', tr
 assert.equal(pickWelcomeOption([{ transcript: 'Začínáme s diabe' }, { transcript: 'Začínáme s diabetem' }], 'cs', true).destination, 0);
 assert.equal(pickWelcomeOption([{ transcript: 'Začínáme s diabetem jak?' }, { transcript: 'Začínáme s diabetem' }], 'cs', true).destination, -1);
 console.log('PASS repeat noun and safe alternatives for the spoken start section');
+
+for (const [number, word] of [[1, 'jedna'], [2, 'dva'], [3, 'tři'], [8, 'osm']]) {
+  assert.equal(startStepHint(number), 'Řekněte ' + word + '.');
+  assert.equal(numberFor(normalizeVoice(word), 0, 'cs'), number);
+}
+for (const number of [4, 5, 6, 7]) assert.equal(startStepHint(number), '');
+for (const transcript of ['Témata', 'téma ta', 'Přejdi na témata']) {
+  assert.equal(pickWelcomeOption([{ transcript }], 'cs', true).destination, 1);
+  assert.equal(pickWelcomeOption([{ transcript }], 'cs', false).destination, -1);
+}
+assert.equal(pickWelcomeOption([{ transcript: 'temat' }, { transcript: 'Témata' }], 'cs', true).destination, 1);
+assert.equal(pickWelcomeOption([{ transcript: 'Jaká témata máte?' }, { transcript: 'Témata' }], 'cs', true).destination, -1);
+console.log('PASS exact step hints and contextual topics routing');
+
+const chosen = [];
+const menuNode = (title, click) => ({
+  querySelector: selector => selector === 'h2,h3' || selector === 'h3' ? { textContent: title } : null,
+  closest: () => null,
+  matches: () => false,
+  click
+});
+const sampleTopics = [menuNode('Diabetická noha', () => chosen.push('topic 1')),
+  menuNode('Pohyb a prevence', () => chosen.push('topic 2'))];
+const articleNames = ['Péče o chodidla', 'Bezpečná každodenní chůze', ...Array.from({ length: 19 }, (_, i) => 'Průvodce cvičením číslo ' + (i + 3))];
+const sampleArticles = articleNames.map((title, i) => menuNode(title, () => chosen.push('article ' + (i + 1))));
+globalThis.document = {
+  querySelectorAll: selector => selector === '#topics .topic' ? sampleTopics : sampleArticles,
+  getElementById: () => null
+};
+let announced;
+const navigation = createArticleNavigation({
+  language: () => 'cs', speak: (lines, options) => { announced = { lines, options }; },
+  resume() {}, returnToMain() {}, interruptReading() {}
+});
+navigation.start(1);
+assert.deepEqual(announced.lines.slice(1, 5), [
+  { text: '1. Diabetická noha', pauseAfter: 0, audio: undefined },
+  { text: 'Řekněte číslo jedna nebo název.', pauseAfter: 3000 },
+  { text: '2. Pohyb a prevence', pauseAfter: 0, audio: undefined },
+  { text: 'Řekněte číslo dva nebo název.', pauseAfter: 3000 }
+]);
+navigation.handle('cislo dva', -1, true);
+assert.equal(chosen.at(-1), 'topic 2');
+assert.equal(announced.options.isolateMenuCapture, true);
+assert.equal(announced.options.waitForMenuInput, true);
+for (let i = 0; i < articleNames.length; i++) {
+  assert.equal(announced.lines[1 + i * 2].text, (i + 1) + '. ' + articleNames[i]);
+  assert.equal(announced.lines[1 + i * 2].pauseAfter, 0);
+  const hint = announced.lines[2 + i * 2];
+  assert.equal(hint.pauseAfter, 3000);
+  const spoken = /^Řekněte (číslo .+) nebo název\.$/.exec(hint.text)[1];
+  assert.equal(numberFor(normalizeVoice(spoken), 2, 'cs'), i + 1);
+}
+navigation.handle('bezpecna kazdodenni chuze', -1, true);
+assert.equal(chosen.at(-1), 'article 2');
+navigation.handle('cislo dvacet jedna', -1, true);
+assert.equal(chosen.at(-1), 'article 21');
+navigation.start(1);
+navigation.handle('diabeticka noha', -1, true);
+assert.equal(chosen.at(-1), 'topic 1');
+for (const [lang, heading, hint, numberWord, title, bigNumber] of [
+  ['en', 'Topics', 'Say number one or the title.', 'number two', 'Daily walking', 'number twenty-one'],
+  ['sk', 'Témy', 'Povedzte číslo jeden alebo názov.', 'číslo dva', 'Každodenná chôdza', 'číslo dvadsaťjeden'],
+  ['hu', 'Témák', 'Mondja a sorszámot: egy, vagy mondja a címet.', 'sorszám kettő', 'Mindennapi séta', 'sorszám huszonegy']
+]) {
+  const localized = createArticleNavigation({ language: () => lang,
+    speak: (lines, options) => { announced = { lines, options }; },
+    resume() {}, returnToMain() {}, interruptReading() {} });
+  const localizedItems = [sampleArticles[0], menuNode(title, () => chosen.push(lang + ' article 2')), ...sampleArticles.slice(2)];
+  document.querySelectorAll = selector => selector === '#topics .topic' ? sampleTopics : localizedItems;
+  localized.start(1);
+  assert.equal(announced.lines[0].text, heading);
+  assert.deepEqual(announced.lines[2], { text: hint, pauseAfter: 3000 });
+  localized.handle(normalizeVoice(numberWord), -1, true);
+  assert.equal(chosen.at(-1), 'topic 2');
+  for (let i = 0; i < localizedItems.length; i++) {
+    assert.equal(announced.lines[1 + i * 2].pauseAfter, 0);
+    assert.equal(announced.lines[2 + i * 2].pauseAfter, 3000);
+  }
+  assert.equal(announced.lines[2].text, hint);
+  localized.handle(normalizeVoice(title), -1, true);
+  assert.equal(chosen.at(-1), lang + ' article 2');
+  localized.handle(normalizeVoice(bigNumber), -1, true);
+  assert.equal(chosen.at(-1), 'article 21');
+}
+console.log('PASS localized EN, SK and HU hints, pauses, numbers and exact titles');
+delete globalThis.document;
+console.log('PASS every Topics entry offers its own number and title, followed by a quiet selection window');

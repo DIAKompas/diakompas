@@ -1,7 +1,7 @@
-import { dialogue } from './voice-dialogue.mjs?v=voice-start-reader-20261208';
+import { dialogue } from './voice-dialogue.mjs?v=voice-topic-hints-i18n-20261208';
 import { createSpeech } from './speech.js?v=p0-20261204';
-import { createVoiceController } from './voice-controller.mjs?v=voice-start-reader-20261208';
-import { closingChoice, createArticleNavigation, normalizeVoice, readerAction } from './voice-articles.js?v=voice-start-reader-20261208';
+import { createVoiceController } from './voice-controller.mjs?v=voice-topic-hints-i18n-20261208';
+import { closingChoice, createArticleNavigation, normalizeVoice, readerAction } from './voice-articles.js?v=voice-topic-hints-i18n-20261208';
 
 const translations = {
   cs: {
@@ -68,7 +68,7 @@ const translations = {
 
 const locales = { cs: 'cs-CZ', sk: 'sk-SK', en: 'en-GB', hu: 'hu-HU' };
 const secondChoice = {
-  cs: /^(?:d va|dv a|d v a|d ve|dv e|d v e|dva|dve|2|druha(?: moznost| volba)?|druhou(?: moznost| volbu)?|temata|otevri temata|otevrit temata|prejit na temata)$/,
+  cs: /^(?:d va|dv a|d v a|d ve|dv e|d v e|dva|dve|2|druha(?: moznost| volba)?|druhou(?: moznost| volbu)?|temata|tema ta|otevri temata|otevrit temata|prejdi na temata|prejit na temata)$/,
   sk: /^(?:d va|dv a|d v a|d ve|dv e|d v e|dva|dve|2|druha(?: moznost| volba)?|druhu(?: moznost| volbu)?|temy|otvor temy|otvorit temy|prejst na temy)$/,
   en: /^(?:two|second|2|topics|open topics|go to topics)$/,
   hu: /^(?:ketto|ket|masodik|2|temak|temak megnyitasa)$/
@@ -126,7 +126,7 @@ export function pickWelcomeOption(result, lang, isMainMenu) {
   // Short uncertain transcripts can include a valid alternative. Never replace a spoken question,
   // a labeled article choice or a context-specific phrase with a lower-ranked main-menu command.
   const uncertain = {
-    cs: /^(?:zacin[a-z]{0,8}|zacin(?:ame|am) s (?:dia[a-z]{0,10}|cukr[a-z]{0,8})|(?:jed|jden|dv|d va|d ve|do va|do ve|dava|dvoj|va|ve)[a-z]{0,4})$/,
+    cs: /^(?:zacin[a-z]{0,8}|zacin(?:ame|am) s (?:dia[a-z]{0,10}|cukr[a-z]{0,8})|temat|(?:jed|jden|dv|d va|d ve|do va|do ve|dava|dvoj|va|ve)[a-z]{0,4})$/,
     sk: /^(?:zacin[a-z]{0,8}|zacin(?:ame|am) s (?:dia[a-z]{0,10}|cukr[a-z]{0,8})|(?:jed|jden|dv|d va|d ve|do va|do ve|dava|dvoj|va|ve)[a-z]{0,4})$/,
     en: /^(won|wan|too|to|tu)$/,
     hu: /^(eg|egy|ket|keto)[a-z]{0,3}$/

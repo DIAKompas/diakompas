@@ -378,6 +378,9 @@ export function createVoiceController({
   function finish(job, success) {
     if (job !== playback) return;
     stopSpeech();
+    // Main-menu prompts use a fresh recognizer after playback; do not reject
+    // a real command matching the just-finished reminder.
+    if (job.isolateMenuCapture && job.expireReminders) recent = [];
     if (phase === 'welcome' || phase === 'answer') phase = 'menu';
     const callback = success ? job.done : job.failed;
     callback?.();
@@ -454,7 +457,10 @@ export function createVoiceController({
         waitBefore(() => next(job), job.pauseAfter, job.waitForMenuInput ? 'when-enabled' : false);
         if (job.isolateMenuCapture) ensureListening();
         else status();
-      } else next(job);
+      } else {
+        next(job);
+        if (job === playback && job.isolateMenuCapture) ensureListening();
+      }
     };
     if (job.isolateMenuCapture) {
       // Use a fresh session for the quiet interval. Late recognizer results
@@ -526,7 +532,7 @@ export function createVoiceController({
     speak(lines, options = {}) {
       stopSpeech();
       phase = options.phase || 'menu';
-      const job = { ...options, kind: phase, lines: typeof lines === 'string' ? [lines] : [...lines],
+      const job = { ...options, kind: phase, captureReady: Boolean(options.isolateMenuCapture), lines: typeof lines === 'string' ? [lines] : [...lines],
         reminders: (options.reminders || []).slice(0, voiceTiming.reminders.length), reminderIndex: 0 };
       playback = job;
       if (!canListen() || run?.mode !== transport()) retire();

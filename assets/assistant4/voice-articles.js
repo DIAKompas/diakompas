@@ -1,6 +1,6 @@
 import { createRecipeNavigation } from './voice-recipes.js?v=p0-20261204';
-import { dialogue, recordedStartTitles } from './voice-dialogue.mjs?v=voice-start-reader-20261208';
-import { nutritionTopicPhrase, readerAction, voiceTiming } from './voice-controller.mjs?v=voice-start-reader-20261208';
+import { dialogue, recordedStartTitles } from './voice-dialogue.mjs?v=voice-topic-hints-i18n-20261208';
+import { nutritionTopicPhrase, readerAction, voiceTiming } from './voice-controller.mjs?v=voice-topic-hints-i18n-20261208';
 export { readerAction };
 
 const copy = {
@@ -65,7 +65,7 @@ export const normalizeVoice = value => value.toLowerCase().normalize('NFKD')
 
 const choiceWords = {
   cs: 'cislo|bod|volba|moznost', sk: 'cislo|bod|volba|moznost',
-  en: 'number|choice|option', hu: 'szam|pont|valasztas'
+  en: 'number|choice|option', hu: 'szam|sorszam|pont|valasztas'
 };
 const menuVerbs = {
   cs: /^(?:chci (?:si )?precist|precti mi|otevri mi|otevri|otevrete|precist|precti|prectete|vyber|vyberte) /,
@@ -79,6 +79,65 @@ const ordinals = {
   en: ['first', 'second', 'third'], hu: ['elso', 'masodik', 'harmadik']
 };
 
+const czechChoiceNumbers = [
+  '', 'jedna', 'dva', 'tři', 'čtyři', 'pět', 'šest', 'sedm', 'osm', 'devět',
+  'deset', 'jedenáct', 'dvanáct', 'třináct', 'čtrnáct', 'patnáct',
+  'šestnáct', 'sedmnáct', 'osmnáct', 'devatenáct'
+];
+const czechChoiceTens = ['', '', 'dvacet', 'třicet', 'čtyřicet', 'padesát', 'šedesát', 'sedmdesát', 'osmdesát', 'devadesát'];
+
+const localizedChoiceNumbers = {
+  en: ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
+    'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'],
+  sk: ['', 'jeden', 'dva', 'tri', 'štyri', 'päť', 'šesť', 'sedem', 'osem', 'deväť', 'desať',
+    'jedenásť', 'dvanásť', 'trinásť', 'štrnásť', 'pätnásť', 'šestnásť', 'sedemnásť', 'osemnásť', 'devätnásť'],
+  hu: ['', 'egy', 'kettő', 'három', 'négy', 'öt', 'hat', 'hét', 'nyolc', 'kilenc', 'tíz',
+    ...['egy', 'kettő', 'három', 'négy', 'öt', 'hat', 'hét', 'nyolc', 'kilenc'].map(word => 'tizen' + word)]
+};
+const localizedChoiceTens = {
+  en: ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'],
+  sk: ['', '', 'dvadsať', 'tridsať', 'štyridsať', 'päťdesiat', 'šesťdesiat', 'sedemdesiat', 'osemdesiat', 'deväťdesiat'],
+  hu: ['', '', 'húsz', 'harminc', 'negyven', 'ötven', 'hatvan', 'hetven', 'nyolcvan', 'kilencven']
+};
+
+function localizedChoiceNumber(position, lang) {
+  const ones = localizedChoiceNumbers[lang];
+  if (position < 20) return ones[position];
+  if (position >= 100) return String(position);
+  const tens = Math.floor(position / 10);
+  const unit = position % 10;
+  const decade = localizedChoiceTens[lang][tens];
+  if (!unit) return decade;
+  if (lang === 'en') return decade + '-' + ones[unit];
+  if (lang === 'hu' && tens === 2) return 'huszon' + ones[unit];
+  return decade + ones[unit];
+}
+
+const localizedChoiceLookup = Object.fromEntries(Object.keys(localizedChoiceNumbers).map(lang => [
+  lang, new Map(Array.from({ length: 84 }, (_, i) => {
+    const position = i + 16;
+    return [normalizeVoice(localizedChoiceNumber(position, lang)).replaceAll(' ', ''), position];
+  }))
+]));
+
+function topicChoiceHint(position, lang) {
+  if (lang === 'cs') {
+    const spoken = czechChoiceNumbers[position] || (position < 100
+      ? [czechChoiceTens[Math.floor(position / 10)], czechChoiceNumbers[position % 10]].filter(Boolean).join(' ')
+      : String(position));
+    return 'Řekněte číslo ' + spoken + ' nebo název.';
+  }
+  const spoken = localizedChoiceNumber(position, lang);
+  if (lang === 'en') return 'Say number ' + spoken + ' or the title.';
+  if (lang === 'sk') return 'Povedzte číslo ' + spoken + ' alebo názov.';
+  return 'Mondja a sorszámot: ' + spoken + ', vagy mondja a címet.';
+}
+
+export function startStepHint(number) {
+  const spoken = { 1: 'jedna', 2: 'dva', 3: 'tři', 8: 'osm' }[number];
+  return spoken ? 'Řekněte ' + spoken + '.' : '';
+}
+
 export function numberFor(command, menu, lang) {
   const itemPrefix = menu === 0 && lang === 'cs' ? 'krok|clanek'
     : menu === 0 && lang === 'sk' ? 'krok|clanok' : copy[lang].prefixes[menu];
@@ -90,6 +149,21 @@ export function numberFor(command, menu, lang) {
   if (/^\d+$/.test(number)) return Number(number);
   const position = copy[lang].numbers.findIndex(forms => forms.split('|').includes(number));
   if (position >= 0) return position + 1;
+  if (lang === 'cs' && menu !== 0) {
+    const teen = czechChoiceNumbers.findIndex((form, index) => index >= 16 && normalizeVoice(form) === number);
+    if (teen >= 16) return teen;
+    const [first, second, ...extra] = number.split(' ');
+    const tens = czechChoiceTens.findIndex((form, index) => index >= 2 && normalizeVoice(form) === first);
+    if (tens >= 2 && !extra.length) {
+      if (!second) return tens * 10;
+      const unit = copy.cs.numbers.slice(0, 9).findIndex(forms => forms.split('|').includes(second)) + 1;
+      if (unit) return tens * 10 + unit;
+    }
+  }
+  if (menu !== 0) {
+    const localized = localizedChoiceLookup[lang]?.get(number.replaceAll(' ', ''));
+    if (localized) return localized;
+  }
   return ordinals[lang].findIndex(forms => forms.split('|').includes(number)) + 1;
 }
 
@@ -302,7 +376,7 @@ export function createArticleNavigation({ language, speak, resume, microphone, m
     finished = undefined;
     const copy = dialogue[language()];
     if (alreadyThere) speak(copy.alreadyMain);
-    else speak(afterWelcome ? [] : copy.main, { reminders: copy.mainReminders, expireReminders: true });
+    else speak(afterWelcome ? [] : copy.main, { reminders: copy.mainReminders, expireReminders: true, isolateMenuCapture: true });
   }
 
   function announceOverview(lines, back) {
@@ -315,11 +389,17 @@ export function createArticleNavigation({ language, speak, resume, microphone, m
     const heading = menu.kind === 0 ? { text: menu.title, pauseAfter: 0, audio: startAudio(0) }
       : { text: menu.title, pauseAfter: voiceTiming.item };
     const lines = [heading,
-      ...menu.items.map((item, index) => ({
-        text: (index + 1) + '. ' + item.title,
-        pauseAfter: voiceTiming.item,
-        audio: menu.kind === 0 && recordedStartTitles[lang]?.[index] === item.title ? startAudio(index + 1) : undefined
-      })),
+      ...menu.items.flatMap((item, index) => {
+        const inTopics = menu.kind === 1 || menu.parent?.kind === 1;
+        const hint = inTopics ? topicChoiceHint(index + 1, lang)
+          : lang === 'cs' && menu.kind === 0 ? startStepHint(index + 1) : '';
+        const title = {
+          text: (index + 1) + '. ' + item.title,
+          pauseAfter: hint ? 0 : voiceTiming.item,
+          audio: menu.kind === 0 && recordedStartTitles[lang]?.[index] === item.title ? startAudio(index + 1) : undefined
+        };
+        return hint ? [title, { text: hint, pauseAfter: voiceTiming.item }] : [title];
+      }),
       words().menu[menu.kind], dialogue[lang].actions];
     readContent({ kind: 'menu', lines, back: backFromMenu }, prefix);
   }

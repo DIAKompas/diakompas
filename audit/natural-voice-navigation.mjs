@@ -261,3 +261,31 @@ recordedSteps.tick(1);
 assert.equal(recordedSteps.spoken.at(-1)[1], 'Konec');
 assert.equal(dialogue.cs.welcomeActions, 'Pro návrat řekněte: Návrat. Pro opakování řekněte: Opakování.');
 console.log('PASS recorded steps begin automatically and keep selection pauses on media fallback');
+
+for (const timing of ['after-welcome', 'after-reminder']) {
+  const commands = [];
+  const home = fixture((c, text, state) => {
+    commands.push([text, state.phase]);
+    if (text === 'Témata') { c.speak('Přehled témat'); return true; }
+  });
+  const welcome = () => home.controller.speak([], {
+    reminders: dialogue.cs.mainReminders, expireReminders: true, isolateMenuCapture: true
+  });
+  home.controller.setEnabled(true);
+  home.controller.welcome('/main-welcome.mp3', { done: welcome });
+  home.player.onended();
+  home.input().onaudiostart();
+  if (timing === 'after-reminder') {
+    home.tick(5000);
+    assert.equal(home.state().active, false);
+    assert.equal(home.spoken.at(-1)[1], dialogue.cs.mainReminders[0]);
+    home.controller.speechEnded();
+    home.tick(550);
+    home.input().onaudiostart();
+  }
+  home.final('Témata');
+  assert.deepEqual(commands, [['Témata', 'menu']], timing + JSON.stringify(home.state()));
+  assert.equal(home.spoken.at(-1)[1], 'Přehled témat');
+  assert.equal(home.max(), 1);
+}
+console.log('PASS Témata immediately after welcome and after reminder without onspeechstart');
