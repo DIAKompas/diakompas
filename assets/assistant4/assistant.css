@@ -216,28 +216,28 @@ html.dk4-reduced :is(#topics .topic, #articles .article, .dk-entry-link, #dk-mod
 #nav #dk4-blind-navigation {
   flex: 0 0 auto;
   align-self: stretch;
-  padding: 12px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: inherit;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid #6faeaa;
+  border-radius: 9px;
+  background: #e2f5f2;
+  color: #0c4645;
   font: inherit;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 750;
-  line-height: inherit;
+  line-height: 1.3;
   text-align: center;
   white-space: nowrap;
   cursor: pointer;
 }
-#nav #dk4-blind-navigation:hover { background: #eef7ff; }
+#nav #dk4-blind-navigation:hover { background: #cdece7; }
 @media (min-width: 761px) {
-  #nav #dk4-blind-navigation { padding: 9px 8px; border-radius: 8px; font-size: 12px; }
+  #nav #dk4-blind-navigation { min-height: 36px; padding: 7px 10px; font-size: 13px; }
 }
 @media (min-width: 761px) and (max-width: 1040px) {
-  #nav #dk4-blind-navigation { padding: 7px; font-size: 11px; }
+  #nav #dk4-blind-navigation { padding-inline: 8px; font-size: 12px; }
 }
 @media (max-width: 760px) {
-  #nav #dk4-blind-navigation { padding: 9px 12px; }
   #dk4-blind-view {
     grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
     gap: 8px;

@@ -28,14 +28,10 @@ function element(tag, className = '') {
 const nav = document.querySelector('#nav');
 const navToggle = document.querySelector('#hamb');
 const homeLink = nav.querySelector('[data-page="home"]');
-const diabetesLink = element('a');
-diabetesLink.href = '#zacinam';
-diabetesLink.dataset.dkStart = '';
-homeLink.after(diabetesLink);
 const blindLink = element('button');
 blindLink.id = 'dk4-blind-navigation';
 blindLink.setAttribute('aria-controls', 'dk4-blind-view');
-nav.append(blindLink);
+homeLink.after(blindLink);
 
 const blindView = element('section');
 blindView.id = 'dk4-blind-view';
@@ -144,14 +140,10 @@ function restoreStandardHome() {
   window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
 }
 
-// The existing journey handler then scrolls to the original eight-step section.
 window.addEventListener('click', event => {
   if (inBlindMode() && event.target.closest?.('[data-page="home"]')) {
     presentView(false);
   }
-  if (!diabetesLink.contains(event.target)) return;
-  window.dkShow();
-  queueMicrotask(() => diabetesLink.classList.add('active'));
 }, true);
 standardButton.addEventListener('click', () => {
   presentView(false);
@@ -180,7 +172,6 @@ const isSpeaking = () => speechState === 'pending' || speechState === 'speaking'
 function render() {
   const t = copy();
   const [blind, standard, viewTitle, answerTitle, closeLabel] = labels[language()] || labels.cs;
-  diabetesLink.textContent = document.getElementById('dk-start-title').textContent;
   blindLink.textContent = blind;
   standardButton.textContent = standard;
   blindHeading.textContent = viewTitle;
@@ -274,15 +265,13 @@ function navigateWelcome(index, spoken = false) {
     voiceMenuHistory.push(index);
   }
 
-  if (index === 0 && !spoken) diabetesLink.click();
-  else if (index === 3) document.getElementById('glossary-home').click();
+  if (index === 3) document.getElementById('glossary-home').click();
   else {
     window.dkShow();
     const sectionHash = ['#zacinam', '#topics', '#domu'][index];
     history.replaceState(history.state, '', sectionHash);
     if (index === 0) {
       nav.querySelectorAll('.active').forEach(item => item.classList.remove('active'));
-      diabetesLink.classList.add('active');
     }
   }
   const heading = document.querySelector(
