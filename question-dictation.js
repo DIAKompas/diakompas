@@ -15,6 +15,12 @@
   };
   const root = document.documentElement;
   const copy = () => copies[root.lang] || copies.cs;
+  const prompts = {
+    cs: ['Interaktivní průvodce','Napište nebo řekněte svůj dotaz.'],
+    sk: ['Interaktívny sprievodca','Napíšte alebo povedzte svoju otázku.'],
+    en: ['Interactive guide','Type or say your question.'],
+    hu: ['Interaktív útmutató','Írja be vagy mondja el a kérdését.'],
+  };
   const standard = () => root.dataset.dk4View !== 'blind' &&
     new URLSearchParams(location.search).get('dk4view') !== 'blind';
 
@@ -30,11 +36,21 @@
   status.setAttribute('role','status');
   feedback.append(privacy,status);
   ask.after(mic,feedback);
+  const prompt = document.createElement('div');
+  prompt.className = 'dk-question-mic-prompt';
+  prompt.setAttribute('aria-hidden','true');
+  const promptTitle = document.createElement('strong');
+  const promptHint = document.createElement('span');
+  prompt.append(promptTitle,promptHint);
+  input.after(prompt);
 
   let session = null, message = 0;
   function paint() {
     const visible = standard();
     const strings = copy();
+    const [title,hint] = prompts[root.lang] || prompts.cs;
+    if (promptTitle.textContent !== title) promptTitle.textContent = title;
+    if (promptHint.textContent !== hint) promptHint.textContent = hint;
     mic.hidden = feedback.hidden = !visible;
     entry.classList.toggle('dk-question-dictation',visible);
     mic.textContent = strings[session ? 2 : 1];
