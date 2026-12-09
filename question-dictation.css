@@ -1,22 +1,49 @@
 #dk-question-mic[hidden],.dk-question-mic-feedback[hidden]{display:none!important}
 .search.dk-question-dictation{
-  display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-template-areas:"ask mic" "field field" "feedback feedback";
+  gap:.625rem;
+  padding:.75rem;
+  box-sizing:border-box;
 }
+.search.dk-question-dictation > span:first-child{display:none}
+.dk-question-dictation #searchBtn{grid-area:ask}
+.dk-question-dictation #dk-question-mic{grid-area:mic}
 .dk-question-dictation #searchBtn,.dk-question-dictation #dk-question-mic{
-  min-height:44px;padding:8px 11px;text-align:center;line-height:1.2
+  min-width:0;
+  min-height:44px;
+  padding:.55rem .65rem;
+  text-align:center;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  line-height:1.2;
 }
+.dk-question-dictation #search{
+  grid-area:field;
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+  min-height:52px;
+  padding:.75rem .85rem;
+  border:2px solid #6b94ae;
+  border-radius:.6rem;
+  background:#f7fbff;
+  color:#153955;
+  font-size:1rem;
+  line-height:1.45;
+}
+.dk-question-dictation #search::placeholder{color:#48647b;opacity:1}
+.dk-question-dictation #search:focus{border-color:#075ca1;background:#fff}
 .dk-question-dictation #dk-question-mic[aria-pressed=true]{
   background:#773a08!important;color:#fff!important;border-color:#602d03!important
 }
 .dk-question-dictation .dk-question-mic-feedback{
-  grid-column:2/-1;color:#284f69;text-align:left;overflow-wrap:anywhere;line-height:1.35
+  grid-area:feedback;
+  color:#284f69;
+  text-align:left;
+  overflow-wrap:anywhere;
+  line-height:1.35;
 }
 .dk-question-mic-feedback small{font-size:.875rem}
 .dk-question-mic-feedback [role=status]:empty{display:none}
-@media (max-width:620px){
-  .search.dk-question-dictation{grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:7px}
-  .dk-question-dictation #search{grid-column:2/-1}
-  .dk-question-dictation #searchBtn{grid-column:2}
-  .dk-question-dictation #dk-question-mic{grid-column:3}
-  .dk-question-dictation .dk-question-mic-feedback{grid-column:1/-1}
-}
