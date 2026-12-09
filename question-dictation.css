@@ -1,0 +1,22 @@
+#dk-question-mic[hidden],.dk-question-mic-feedback[hidden]{display:none!important}
+.search.dk-question-dictation{
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;
+}
+.dk-question-dictation #searchBtn,.dk-question-dictation #dk-question-mic{
+  min-height:44px;padding:8px 11px;text-align:center;line-height:1.2
+}
+.dk-question-dictation #dk-question-mic[aria-pressed=true]{
+  background:#773a08!important;color:#fff!important;border-color:#602d03!important
+}
+.dk-question-dictation .dk-question-mic-feedback{
+  grid-column:2/-1;color:#284f69;text-align:left;overflow-wrap:anywhere;line-height:1.35
+}
+.dk-question-mic-feedback small{font-size:.875rem}
+.dk-question-mic-feedback [role=status]:empty{display:none}
+@media (max-width:620px){
+  .search.dk-question-dictation{grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:7px}
+  .dk-question-dictation #search{grid-column:2/-1}
+  .dk-question-dictation #searchBtn{grid-column:2}
+  .dk-question-dictation #dk-question-mic{grid-column:3}
+  .dk-question-dictation .dk-question-mic-feedback{grid-column:1/-1}
+}
