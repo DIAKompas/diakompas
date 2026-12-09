@@ -1,6 +1,6 @@
 import { createRecipeNavigation } from './voice-recipes.js?v=p0-20261204';
 import { dialogue, recordedStartTitles } from './voice-dialogue.mjs?v=voice-topic-hints-i18n-20261208';
-import { nutritionTopicPhrase, readerAction, voiceTiming } from './voice-controller.mjs?v=voice-topic-hints-i18n-20261208';
+import { nutritionTopicPhrase, readerAction, voiceTiming } from './voice-controller.mjs?v=blind-menu-deep-20261209';
 export { readerAction };
 
 const copy = {
@@ -214,15 +214,18 @@ function matchesArticleTitle(spoken, title, lang) {
   });
 }
 
-function titleMatch(command, items, kind, lang, topicArticles = false) {
+function titleMatch(command, items, kind, lang, topicArticles = false, fuzzyTitles = topicArticles) {
   const prefix = copy[lang].prefixes[kind];
   const phrase = command.replace(/^(?:prosim|please|kerem) | (?:prosim|please|kerem)$/g, '')
     .replace(menuVerbs[lang], '');
-  const requested = (topicArticles ? phrase.replace(articleTitleLeadIn[lang], '') : phrase)
+  const requested = (topicArticles || fuzzyTitles && kind !== 1 ? phrase.replace(articleTitleLeadIn[lang], '') : phrase)
     .replace(new RegExp('^(?:' + prefix + ') '), '');
   const connectors = /^(a|i|aj|vs|versus|and|es)$/;
-  const words = value => normalizeVoice(value).split(' ').filter(word => !connectors.test(word))
-    .map(word => numberFor(word, kind, lang) || word);
+  const titleNumbers = fuzzyTitles && (lang === 'cs' || lang === 'sk')
+    ? { prvniho: 1, prveho: 1, prvnim: 1, prvem: 1, druheho: 2, druhem: 2 } : {};
+  const words = value => normalizeVoice(value).replace(/\bc g m\b/g,'cgm').split(' ')
+    .filter(word => !connectors.test(word) && word)
+    .map(word => Object.hasOwn(titleNumbers, word) ? titleNumbers[word] : numberFor(word, kind, lang) || word);
   const spoken = words(requested);
   const named = items.map(item => ({ item, title: words(item.title) }));
   const exact = named.filter(({ title }) => title.join(' ') === spoken.join(' '));
@@ -237,14 +240,14 @@ function titleMatch(command, items, kind, lang, topicArticles = false) {
   const matches = named.filter(({ title }) => title.some((_, index) =>
     spoken.every((word, offset) => word === title[index + offset])));
   if (matches.length) return matches.length === 1 ? matches[0].item : undefined;
-  if (!topicArticles) return undefined;
+  if (!fuzzyTitles) return undefined;
   const similar = named.filter(({ title }) => matchesArticleTitle(spoken, title, lang));
   return similar.length === 1 ? similar[0].item : undefined;
 }
 
-export function pickMenuItem(commands, items, kind, lang, topicArticles = false) {
+export function pickMenuItem(commands, items, kind, lang, topicArticles = false, fuzzyTitles = topicArticles) {
   const resolve = command => items[numberFor(command, kind, lang) - 1] ||
-    titleMatch(command, items, kind, lang, topicArticles);
+    titleMatch(command, items, kind, lang, topicArticles, fuzzyTitles);
   const first = resolve(commands[0]);
   if (first) return first;
   const matches = new Set(commands.slice(1).map(resolve).filter(Boolean));
@@ -612,7 +615,7 @@ export function createArticleNavigation({ language, speak, resume, microphone, m
     }
     if (menu && destination === -1) {
       const lang = language();
-      const item = pickMenuItem([command, ...alternatives], menu.items, menu.kind, lang, menu.parent?.kind === 1);
+      const item = pickMenuItem([command, ...alternatives], menu.items, menu.kind, lang, menu.parent?.kind === 1, menu.kind !== 1);
       if (item) selectItem(item);
       else if (!speaking) speak(words().invalid);
       return 'výběr z nabídky';

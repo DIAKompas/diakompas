@@ -1,7 +1,7 @@
 import { dialogue } from './voice-dialogue.mjs?v=voice-topic-hints-i18n-20261208';
 import { createSpeech } from './speech.js?v=p0-20261204';
-import { createVoiceController } from './voice-controller.mjs?v=voice-topic-hints-i18n-20261208';
-import { closingChoice, createArticleNavigation, normalizeVoice, readerAction } from './voice-articles.js?v=voice-topic-hints-i18n-20261208';
+import { createVoiceController } from './voice-controller.mjs?v=blind-menu-deep-20261209';
+import { closingChoice, createArticleNavigation, normalizeVoice, readerAction } from './voice-articles.js?v=blind-menu-deep-20261209';
 
 const translations = {
   cs: {
@@ -68,14 +68,14 @@ const translations = {
 
 const locales = { cs: 'cs-CZ', sk: 'sk-SK', en: 'en-GB', hu: 'hu-HU' };
 const secondChoice = {
-  cs: /^(?:d va|dv a|d v a|d ve|dv e|d v e|dva|dve|2|druha(?: moznost| volba)?|druhou(?: moznost| volbu)?|temata|tema ta|otevri temata|otevrit temata|prejdi na temata|prejit na temata)$/,
+  cs: /^(?:d va|dv a|d v a|d ve|dv e|d v e|dva|dve|2|druha(?: moznost| volba)?|druhou(?: moznost| volbu)?|temata|tema ta|tema|otevri sekci temata|otevri temata|otevrit temata|prejdi na temata|prejit na temata)$/,
   sk: /^(?:d va|dv a|d v a|d ve|dv e|d v e|dva|dve|2|druha(?: moznost| volba)?|druhu(?: moznost| volbu)?|temy|otvor temy|otvorit temy|prejst na temy)$/,
   en: /^(?:two|second|2|topics|open topics|go to topics)$/,
   hu: /^(?:ketto|ket|masodik|2|temak|temak megnyitasa)$/
 };
 const welcomeNavigation = {
   cs: {
-    options: [/^(jedna|jeden|1|zacinam(?:e)?(?: s diabetem| s cukrovkou)?|zacneme s diabetem)$/, secondChoice.cs],
+    options: [/^(jedna|jeden|1|zacinam(?:e)?(?: s diabetem| s cukrovkou)?|zacneme s diabetem|zacni s diabetem|zacni nam s diabetem|zaciname s diabetes)$/, secondChoice.cs],
     back: /^(navrat|vrat se|vratit se|(?:vratit se |vrat se |vratte se )?zpet(?: do (?:predchoziho )?menu)?)$/,
     glossary: /^nazvoslovi$/
   },
@@ -264,7 +264,7 @@ export function mountCommunication(anchor, search, navigateWelcome) {
       audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true }
     }),
     newRecognition: () => Recognition && new Recognition(),
-    trackSupported,
+    trackSupported, nativeMenuSingleShot: true,
     locale: () => ({ key: language(), tag: locales[language()] }),
     normalize: normalizeVoice,
     onState: state => { snapshot = state; render(); },

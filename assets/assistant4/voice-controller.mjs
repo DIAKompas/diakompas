@@ -1,5 +1,6 @@
 const automaticErrors = new Set(['no-speech', 'aborted', 'network', 'audio-capture']);
 const attemptDelay = 350;
+const quietMenuRetryDelay = 85;
 const echoTail = 700;
 const maxCleanFinalDelay = 3000;
 const maxSpeechWithoutEnd = 4500;
@@ -52,7 +53,7 @@ export function containsSpokenCommand(text, command, locale) {
 // One capture track, one recognizer and one playback job. Data from a stopped
 // recognizer or interrupted utterance cannot change the current job.
 export function createVoiceController({
-  player, speech, getStream, newRecognition, trackSupported, locale, normalize, onState, onResult,
+  player, speech, getStream, newRecognition, trackSupported, locale, normalize, onState, onResult, nativeMenuSingleShot = false,
   now = () => performance.now(), wallTime = Date.now, schedule = setTimeout, unschedule = clearTimeout
 }) {
   let phase = 'off';
@@ -135,6 +136,7 @@ export function createVoiceController({
   }
 
   function canListen() { return Boolean(transport()); }
+  const menuShot = mode => nativeMenuSingleShot && phase === 'menu' && mode === 'native';
 
   function closeInput() {
     input?.stream.getTracks().forEach(track => track.stop());
@@ -146,13 +148,13 @@ export function createVoiceController({
     retry = undefined;
   }
 
-  function paceRetry() {
+  function paceRetry(afterMenuSilence = false) {
     clearRetry();
     if (!canListen() || failure) return;
     retry = schedule(() => {
       retry = undefined;
       ensureListening();
-    }, attemptDelay);
+    }, !afterMenuSilence && menuShot(transport()) && retries === 0 ? quietMenuRetryDelay : attemptDelay);
   }
 
   function retire() {
@@ -182,13 +184,13 @@ export function createVoiceController({
     run = undefined;
     audio = false;
     endUserSpeech();
-    paceRetry();
+    paceRetry(Boolean(current.menuSilence));
     status();
   }
 
   function ensureListening() {
     const mode = transport();
-    if (run && run.mode !== mode) retire();
+    if (run && (run.mode !== mode || run.singleShot !== menuShot(mode))) retire();
     if (!canListen() || run || opening || retry || failure) {
       status();
       return;
@@ -240,10 +242,11 @@ export function createVoiceController({
       status();
       return;
     }
-    const current = { recognition, mode, retiring: false };
+    const current = { recognition, mode, retiring: false, singleShot: menuShot(mode) };
     run = current;
     recognition.lang = locale().tag;
-    recognition.continuous = true;
+    // A native menu listens one utterance at a time; the reading modes retain continuous capture.
+    recognition.continuous = !current.singleShot;
     recognition.interimResults = false;
     recognition.maxAlternatives = 3;
     recognition.onaudiostart = () => {
@@ -314,6 +317,14 @@ export function createVoiceController({
       if (run !== current || current.retiring) return;
       audio = false;
       const code = event.error;
+      // Silence in an already-open, single-utterance menu is normal while the
+      // user listens to the list. Re-arm it without exhausting hard retries.
+      if (code === 'no-speech' && current.singleShot && current.confirmed) {
+        current.menuSilence = true;
+        retire();
+        status();
+        return;
+      }
       if (['not-allowed', 'service-not-allowed'].includes(code)) failure = 'denied';
       else if (!automaticErrors.has(code) || ++retries > 3) {
         failure = code === 'audio-capture' ? 'unavailable' : code === 'network' ? 'network' : 'failed';
@@ -380,7 +391,7 @@ export function createVoiceController({
     stopSpeech();
     // Main-menu prompts use a fresh recognizer after playback; do not reject
     // a real command matching the just-finished reminder.
-    if (job.isolateMenuCapture && job.expireReminders) recent = [];
+    if (job.isolateMenuCapture && (job.expireReminders || menuShot(transport()) && job.captureReady)) recent = [];
     if (phase === 'welcome' || phase === 'answer') phase = 'menu';
     const callback = success ? job.done : job.failed;
     callback?.();
