@@ -1002,5 +1002,41 @@
     "published": "2026-12-08",
     "updated": "2026-12-08",
     "sourceSHA256": "dc936266f85e743c75901e3f92f9ca7ae6331e5a55a4b92d3b391452fbeede45"
+  },
+  {
+    "id": "dlouhe-sezeni-diabetes-20261209",
+    "language": "cs",
+    "canonicalURL": "https://diakompas.github.io/diakompas/cs/clanky/dlouhe-sezeni-diabetes-20261209/",
+    "legacyURL": "https://diakompas.github.io/diakompas/#clanek-dlouhe-sezeni-diabetes-20261209",
+    "published": "2026-12-09",
+    "updated": "2026-12-09",
+    "sourceSHA256": "24e1f807385df1bb6796369f04a2646d4fb0c1d6ec762c2d2ec38089ad88caf5"
+  },
+  {
+    "id": "dlouhe-sezeni-diabetes-20261209",
+    "language": "sk",
+    "canonicalURL": "https://diakompas.github.io/diakompas/sk/clanky/dlouhe-sezeni-diabetes-20261209/",
+    "legacyURL": "https://diakompas.github.io/diakompas/#clanek-dlouhe-sezeni-diabetes-20261209",
+    "published": "2026-12-09",
+    "updated": "2026-12-09",
+    "sourceSHA256": "24e1f807385df1bb6796369f04a2646d4fb0c1d6ec762c2d2ec38089ad88caf5"
+  },
+  {
+    "id": "dlouhe-sezeni-diabetes-20261209",
+    "language": "en",
+    "canonicalURL": "https://diakompas.github.io/diakompas/en/clanky/dlouhe-sezeni-diabetes-20261209/",
+    "legacyURL": "https://diakompas.github.io/diakompas/#clanek-dlouhe-sezeni-diabetes-20261209",
+    "published": "2026-12-09",
+    "updated": "2026-12-09",
+    "sourceSHA256": "24e1f807385df1bb6796369f04a2646d4fb0c1d6ec762c2d2ec38089ad88caf5"
+  },
+  {
+    "id": "dlouhe-sezeni-diabetes-20261209",
+    "language": "hu",
+    "canonicalURL": "https://diakompas.github.io/diakompas/hu/clanky/dlouhe-sezeni-diabetes-20261209/",
+    "legacyURL": "https://diakompas.github.io/diakompas/#clanek-dlouhe-sezeni-diabetes-20261209",
+    "published": "2026-12-09",
+    "updated": "2026-12-09",
+    "sourceSHA256": "24e1f807385df1bb6796369f04a2646d4fb0c1d6ec762c2d2ec38089ad88caf5"
   }
 ]
