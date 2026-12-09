@@ -38,11 +38,11 @@ put('seo/style.css','''*{box-sizing:border-box}html{scroll-behavior:smooth;scrol
 put('seo/articles.json',json.dumps(manifest,ensure_ascii=False,indent=2))
 # The root document keeps legacy hash routes and article content intact.
 s=(ROOT/'index-source.html').read_text()
-s=re.sub(r'<!-- dk-seo-head -->.*?<!-- /dk-seo-head -->','',s,flags=re.S)
+# Keep the approved homepage metadata from the source template.
+if len(re.findall(r'<!-- dk-seo-head -->.*?<!-- /dk-seo-head -->', s, flags=re.S)) != 1:
+ raise ValueError('Expected exactly one homepage SEO head block in the source')
 s=re.sub(r'<!-- dk-seo-archives -->.*?<!-- /dk-seo-archives -->','',s,flags=re.S)
 s=re.sub(r'<!-- dk-seo-routing -->.*?<!-- /dk-seo-routing -->','',s,flags=re.S)
-head=f'''<meta name="description" content="DIA Kompas – srozumitelný průvodce diabetem. Články o glukometrech a CGM, HbA1c, stravě, pohybu a prevenci s odkazy na zdroje."><link rel="canonical" href="{BASE}"><meta property="og:title" content="DIA Kompas – diabetes srozumitelně"><meta property="og:description" content="Vzdělávací průvodce diabetem: články, recepty a vysvětlení pojmů."><meta property="og:url" content="{BASE}"><meta property="og:type" content="website"><script type="application/ld+json">{{"@context":"https://schema.org","@type":"WebSite","name":"DIA Kompas","alternateName":["Diakompas","DiaKompas"],"url":"{BASE}","inLanguage":["cs","sk","en","hu"]}}</script>'''
-s=s.replace('</head>','<!-- dk-seo-head -->'+head+'<!-- /dk-seo-head -->\n</head>')
 # Explicit language selection in a normal link takes precedence over detection.
 if "const requested=new URLSearchParams(location.search).get('lang');" not in s:s=s.replace("const saved=window.__diaStoreGet('diakompas-lang');","const requested=new URLSearchParams(location.search).get('lang');\n const saved=window.__diaStoreGet('diakompas-lang');",1)
 s=s.replace("window.__diaInitialLang=manual&&supported.includes(saved)?saved:detected;","window.__diaInitialLang=supported.includes(requested)?requested:manual&&supported.includes(saved)?saved:detected;",1)
