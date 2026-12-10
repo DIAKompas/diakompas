@@ -1,0 +1,7 @@
+DIA Kompas blue wireframe guide visual
+
+The geometry in guide-face.js is adapted from Google's MediaPipe canonical
+face mesh, distributed under Apache License 2.0 (LICENSE-mediapipe.txt).
+Source: https://github.com/google-ai-edge/mediapipe/blob/master/mediapipe/modules/face_geometry/data/canonical_face_model.obj
+Modifications: reshape jaw and rounded nose, adjust mouth, quantize
+coordinates and triangulation, add wireframe styling and decorative eyes.

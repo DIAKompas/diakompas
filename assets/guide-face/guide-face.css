@@ -1,0 +1,16 @@
+.search.dk-question-dictation.dk-guide-face-entry {
+  grid-template-columns: minmax(0,1fr) clamp(2.6rem,14vw,4.5rem) minmax(0,1fr);
+  grid-template-areas: "ask guideface mic" "field field field" "feedback feedback feedback";
+  column-gap: clamp(.25rem,1.2vw,.625rem);
+}
+.dk-guide-face-entry > .dk-guide-face {
+  display:block;
+  grid-area:guideface;
+  align-self:center;
+  justify-self:stretch;
+  width:100%;
+  height:auto;
+  aspect-ratio:1;
+  pointer-events:none;
+}
+html[data-dk4-view="blind"] .dk-guide-face-entry > .dk-guide-face {display:none}
