@@ -14,30 +14,12 @@ function setup(){
   // This ornament does not select or observe the microphone and needs no speech API.
   const wrapper=document.createElement('div');
   wrapper.className='dk-guide-face-wrap';
-  const pause=document.createElement('button');
-  pause.type='button';
-  pause.className='dk-guide-face-pause';
-  const icon=document.createElement('span');
-  icon.setAttribute('aria-hidden','true');
-  pause.append(icon);
-  wrapper.append(canvas,pause);
+  wrapper.append(canvas);
   ask.after(wrapper);
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
   const view=()=>root.dataset.dk4View!=='blind';
   const front=.18, duration=8000, full=2*Math.PI;
-  const labels={
-    cs:['Pozastavit animaci tváře','Spustit animaci tváře'],
-    sk:['Pozastaviť animáciu tváre','Spustiť animáciu tváre'],
-    en:['Pause face animation','Play face animation'],
-    hu:['Arcanimáció szüneteltetése','Arcanimáció lejátszása']
-  };
-  let paused=false, inView=!('IntersectionObserver' in window), id=0, elapsed=0, last=null, lastPaint=-Infinity;
-  function label(){
-    const words=labels[root.lang]||labels.cs;
-    pause.setAttribute('aria-label',words[Number(paused)]);
-    pause.title=words[Number(paused)];
-    icon.textContent=paused?'▶':'Ⅱ';
-  }
+  let inView=!('IntersectionObserver' in window), id=0, elapsed=0, last=null, lastPaint=-Infinity;
   function paint(a){
     const c=Math.cos(a),s=Math.sin(a);
     function project([x,y,z]){
@@ -99,7 +81,7 @@ function setup(){
     if(id)cancelAnimationFrame(id);
     id=0;last=null;
   }
-  const motion=()=>view()&&inView&&!document.hidden&&!reduce.matches&&!paused;
+  const motion=()=>view()&&inView&&!document.hidden&&!reduce.matches;
   function tick(t){
     if (!motion()){stop();return;}
     if(last!==null)elapsed=(elapsed+t-last)%duration;
@@ -113,8 +95,7 @@ function setup(){
     if(!motion()){stop();return;}
     if(!id)id=requestAnimationFrame(tick);
   }
-  pause.addEventListener('click',()=>{paused=!paused;label();sync();});
-  new MutationObserver(()=>{label();sync();}).observe(root,{attributes:true,attributeFilter:['data-dk4-view','lang']});
+  new MutationObserver(sync).observe(root,{attributes:true,attributeFilter:['data-dk4-view']});
   if('IntersectionObserver' in window){
     new IntersectionObserver((records)=>{inView=records.at(-1)?.isIntersecting===true;sync();}).observe(wrapper);
   }
@@ -123,5 +104,5 @@ function setup(){
     sync();
   });
   document.addEventListener('visibilitychange',sync);
-  label();paint(front);sync();
+  paint(front);sync();
 }
