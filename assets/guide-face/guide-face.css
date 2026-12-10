@@ -1,16 +1,45 @@
-.search.dk-question-dictation.dk-guide-face-entry {
-  grid-template-columns: minmax(0,1fr) clamp(2.6rem,14vw,4.5rem) minmax(0,1fr);
-  grid-template-areas: "ask guideface mic" "field field field" "feedback feedback feedback";
-  column-gap: clamp(.25rem,1.2vw,.625rem);
+.search.dk-guide-face-entry {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) clamp(2.6rem,14vw,4.5rem) minmax(0,1fr);
+  grid-template-areas:"ask guideface mic" "field field field" "feedback feedback feedback";
+  column-gap:clamp(.25rem,1.2vw,.625rem);
 }
-.dk-guide-face-entry > .dk-guide-face {
-  display:block;
+.search.dk-guide-face-entry:not(.dk-question-dictation)>span:first-child{display:none}
+.search.dk-guide-face-entry:not(.dk-question-dictation)>#searchBtn{grid-area:ask}
+.search.dk-guide-face-entry:not(.dk-question-dictation)>#search{grid-area:field;width:100%;min-width:0;box-sizing:border-box}
+.dk-guide-face-entry > .dk-guide-face-wrap {
+  display:grid;
+  justify-items:center;
   grid-area:guideface;
   align-self:center;
   justify-self:stretch;
+  width:100%;
+  min-width:0;
+}
+.dk-guide-face-wrap > .dk-guide-face {
+  display:block;
   width:100%;
   height:auto;
   aspect-ratio:1;
   pointer-events:none;
 }
-html[data-dk4-view="blind"] .dk-guide-face-entry > .dk-guide-face {display:none}
+.search.dk-guide-face-entry .dk-guide-face-pause {
+  display:grid;
+  place-items:center;
+  box-sizing:border-box;
+  width:28px;height:28px;min-width:28px;min-height:28px;
+  margin:0;padding:0;
+  border:1px solid #6b94ae!important;border-radius:6px;
+  box-shadow:none!important;background:#f7fbff!important;color:#154779!important;
+  line-height:1;font:700 14px/1 system-ui,sans-serif;
+  cursor:pointer;
+}
+.search.dk-guide-face-entry .dk-guide-face-pause:hover,
+.search.dk-guide-face-entry .dk-guide-face-pause:focus-visible {
+  background:#e9f4fd!important;transform:none;
+  outline:2px solid #0a5487;outline-offset:2px;
+}
+html[data-dk4-view="blind"] .dk-guide-face-wrap {display:none}
+@media (prefers-reduced-motion: reduce){
+  .search.dk-guide-face-entry .dk-guide-face-pause{display:none}
+}
