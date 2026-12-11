@@ -1038,5 +1038,45 @@
     "published": "2026-12-09",
     "updated": "2026-12-09",
     "sourceSHA256": "24e1f807385df1bb6796369f04a2646d4fb0c1d6ec762c2d2ec38089ad88caf5"
+  },
+  {
+    "id": "diabetes-a-rizeni-20261211",
+    "language": "cs",
+    "topic": "diabetes",
+    "canonicalURL": "https://diakompas.github.io/diakompas/cs/clanky/diabetes-a-rizeni-20261211/",
+    "legacyURL": "https://diakompas.github.io/diakompas/#clanek-diabetes-a-rizeni-20261211",
+    "published": "2026-12-11",
+    "updated": "2026-12-11",
+    "sourceSHA256": "3f4765091dd0c8235ed5516353787cf4f70a5e6d2b96fea1c5959afd28d119ce"
+  },
+  {
+    "id": "diabetes-a-rizeni-20261211",
+    "language": "sk",
+    "topic": "diabetes",
+    "canonicalURL": "https://diakompas.github.io/diakompas/sk/clanky/diabetes-a-rizeni-20261211/",
+    "legacyURL": "https://diakompas.github.io/diakompas/#clanek-diabetes-a-rizeni-20261211",
+    "published": "2026-12-11",
+    "updated": "2026-12-11",
+    "sourceSHA256": "3f4765091dd0c8235ed5516353787cf4f70a5e6d2b96fea1c5959afd28d119ce"
+  },
+  {
+    "id": "diabetes-a-rizeni-20261211",
+    "language": "en",
+    "topic": "diabetes",
+    "canonicalURL": "https://diakompas.github.io/diakompas/en/clanky/diabetes-a-rizeni-20261211/",
+    "legacyURL": "https://diakompas.github.io/diakompas/#clanek-diabetes-a-rizeni-20261211",
+    "published": "2026-12-11",
+    "updated": "2026-12-11",
+    "sourceSHA256": "3f4765091dd0c8235ed5516353787cf4f70a5e6d2b96fea1c5959afd28d119ce"
+  },
+  {
+    "id": "diabetes-a-rizeni-20261211",
+    "language": "hu",
+    "topic": "diabetes",
+    "canonicalURL": "https://diakompas.github.io/diakompas/hu/clanky/diabetes-a-rizeni-20261211/",
+    "legacyURL": "https://diakompas.github.io/diakompas/#clanek-diabetes-a-rizeni-20261211",
+    "published": "2026-12-11",
+    "updated": "2026-12-11",
+    "sourceSHA256": "3f4765091dd0c8235ed5516353787cf4f70a5e6d2b96fea1c5959afd28d119ce"
   }
 ]
