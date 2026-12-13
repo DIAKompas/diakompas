@@ -27,6 +27,21 @@
       dkArticleRenderId = null;
       body.replaceWith(original);
     }
+    if (id === 'diabetes-a-sluch-20261202' && language() === 'cs') {
+      const discussion = document.createElement('section');
+      discussion.className = 'content-sources';
+      const heading = document.createElement('h2');
+      heading.textContent = 'Diskuze k článku';
+      const text = document.createElement('p');
+      text.textContent = 'Čtení a komentování bez účtu, e-mailu a přezdívky.';
+      const link = document.createElement('a');
+      link.href = 'https://dia-kompas-diskuze.fairydepot64.chatgpt.site/#diskuze';
+      link.textContent = 'Otevřít diskuzi k článku Diabetes a sluch (nová karta)';
+      discussion.append(heading, text, link);
+      const related = body.querySelector('.dk-reader-related');
+      if (related) related.before(discussion);
+      else body.append(discussion);
+    }
     body.id = 'dk-modal-article-body';
     reader.openNode(body, source);
     return true;
